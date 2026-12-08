@@ -1,0 +1,37 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gnoi",
+    srcs = [
+        "package.go",
+        "server.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/gnoi",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//internal/rpcscope",
+        "@com_github_openconfig_gnoi//healthz",
+        "@com_github_openconfig_gnoi//os",
+        "@com_github_openconfig_gnoi//system",
+        "@org_golang_google_grpc//:grpc",
+    ],
+)
+
+go_test(
+    name = "gnoi_test",
+    srcs = ["server_test.go"],
+    deps = [
+        ":gnoi",
+        "//auth",
+        "//gnmitest",
+        "//store",
+        "//target",
+        "@com_github_openconfig_gnoi//os",
+        "@com_github_openconfig_gnoi//system",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//metadata",
+        "@org_golang_google_grpc//status",
+    ],
+)

@@ -1,0 +1,9 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "schematest",
+    srcs = ["validate.go"],
+    importpath = "github.com/uubk/gnxi-kit/schematest",
+    visibility = ["//visibility:public"],
+    deps = ["//schema"],
+)

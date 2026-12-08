@@ -1,0 +1,28 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "access",
+    srcs = [
+        "access.go",
+        "load.go",
+        "tls.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/access",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//gnsi",
+        "//store",
+    ],
+)
+
+go_test(
+    name = "access_test",
+    srcs = ["access_test.go"],
+    deps = [
+        ":access",
+        "//auth",
+        "//gnsi",
+        "//store",
+    ],
+)

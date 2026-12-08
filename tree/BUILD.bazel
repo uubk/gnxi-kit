@@ -1,0 +1,40 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "tree",
+    srcs = [
+        "edit.go",
+        "json.go",
+        "leaves.go",
+        "native.go",
+        "node.go",
+        "path.go",
+        "pattern.go",
+        "reference.go",
+        "value.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/tree",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//orderedjson",
+        "//schema",
+    ],
+)
+
+go_test(
+    name = "tree_test",
+    srcs = [
+        "compound_test.go",
+        "edit_test.go",
+        "json_test.go",
+        "leaves_test.go",
+        "path_test.go",
+        "reference_test.go",
+        "state_test.go",
+    ],
+    embed = [":tree"],
+    deps = [
+        "//internal/modeltest",
+        "//schema",
+    ],
+)

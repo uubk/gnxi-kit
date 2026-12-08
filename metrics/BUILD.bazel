@@ -1,0 +1,30 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "metrics",
+    srcs = [
+        "calls.go",
+        "metrics.go",
+        "serve.go",
+        "targets.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/metrics",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "metrics_test",
+    srcs = ["metrics_test.go"],
+    embed = [":metrics"],
+    deps = [
+        "//auth",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+    ],
+)

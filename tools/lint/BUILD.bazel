@@ -1,0 +1,33 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "lint_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/uubk/gnxi-kit/tools/lint",
+    visibility = ["//visibility:private"],
+    deps = ["//tools/lint/internal/golangci"],
+)
+
+go_binary(
+    name = "lint",
+    data = [
+        ":golangci_lint",
+        "@rules_go//go",
+    ],
+    embed = [":lint_lib"],
+    env = {
+        "GNXI_GO": "$(rlocationpath @rules_go//go)",
+        "GNXI_GOLANGCI_LINT": "$(rlocationpath :golangci_lint)",
+    },
+    visibility = ["//visibility:public"],
+)
+
+# The prebuilt golangci-lint of MODULE.bazel for this machine.
+alias(
+    name = "golangci_lint",
+    actual = select({
+        "//bazel:darwin_arm64": "@golangci_lint_darwin_arm64//:golangci-lint",
+        "//bazel:linux_amd64": "@golangci_lint_linux_amd64//:golangci-lint",
+        "//bazel:linux_arm64": "@golangci_lint_linux_arm64//:golangci-lint",
+    }),
+)

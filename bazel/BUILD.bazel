@@ -1,0 +1,13 @@
+# The platforms whose prebuilt tools MODULE.bazel fetches.
+[config_setting(
+    name = platform,
+    constraint_values = [
+        "@platforms//os:" + os,
+        "@platforms//cpu:" + cpu,
+    ],
+    visibility = ["//:__subpackages__"],
+) for platform, os, cpu in [
+    ("darwin_arm64", "macos", "aarch64"),
+    ("linux_amd64", "linux", "x86_64"),
+    ("linux_arm64", "linux", "aarch64"),
+]]

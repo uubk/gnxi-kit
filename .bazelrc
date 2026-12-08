@@ -1,0 +1,9 @@
+common --enable_platform_specific_config
+build --incompatible_strict_action_env
+# Pure Go everywhere: static programs for Linux, no C toolchain needed.
+build --@rules_go//go/config:pure
+test --test_output=errors
+# Settings of one checkout, not committed.
+try-import %workspace%/.bazelrc.user
+build --jobs=4
+build --local_resources=cpu=4

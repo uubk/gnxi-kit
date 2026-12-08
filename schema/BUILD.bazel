@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "schema",
+    srcs = [
+        "reference.go",
+        "schema.go",
+        "types.go",
+        "yang.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/schema",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "schema_test",
+    srcs = [
+        "types_test.go",
+        "yang_test.go",
+    ],
+    embed = [":schema"],
+    deps = ["//schematest"],
+)

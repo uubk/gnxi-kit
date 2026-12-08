@@ -1,0 +1,32 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gnmitest",
+    srcs = [
+        "gnmitest.go",
+        "run.go",
+        "source.go",
+        "target.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/gnmitest",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//schema",
+        "//testkit",
+        "//tree",
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//metadata",
+        "@org_golang_google_grpc//status",
+        "@org_golang_google_grpc//test/bufconn",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "gnmitest_test",
+    srcs = ["gnmitest_test.go"],
+    embed = [":gnmitest"],
+)

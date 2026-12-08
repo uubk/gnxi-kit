@@ -1,0 +1,45 @@
+module(name = "gnxi_kit")
+
+# A dependency without dev_dependency is one that a repository building on
+# this one gets too: the rules its public Go packages are built with, and the
+# Go modules they import.
+bazel_dep(name = "rules_go", version = "0.65.0")
+bazel_dep(name = "gazelle", version = "0.54.0")
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.from_file(go_mod = "//:go.mod")
+
+go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
+go_deps.from_file(go_mod = "//:go.mod")
+use_repo(go_deps, "com_github_openconfig_gnmi", "com_github_openconfig_gnoi", "com_github_openconfig_gnsi", "org_golang_google_grpc", "org_golang_google_protobuf")
+
+# Root modules linking gNMI repeat this override to build the shipped Go protos.
+go_deps_dev = use_extension("@gazelle//:extensions.bzl", "go_deps", dev_dependency = True)
+[go_deps_dev.gazelle_override(
+    build_file_generation = "clean",
+    directives = ["gazelle:proto disable"],
+    path = path,
+) for path in [
+    "github.com/openconfig/bootz",
+    "github.com/openconfig/gnmi",
+    "github.com/openconfig/gnoi",
+    "github.com/openconfig/gnsi",
+]]
+
+bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
+
+# The prebuilt golangci-lint of tools/lint, for the platforms of //bazel.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+[http_archive(
+    name = "golangci_lint_" + platform,
+    build_file_content = 'exports_files(["golangci-lint"])',
+    dev_dependency = True,
+    sha256 = sha256,
+    strip_prefix = "golangci-lint-2.15.0-" + name,
+    url = "https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-%s.tar.gz" % name,
+) for platform, name, sha256 in [
+    ("darwin_arm64", "darwin-arm64", "d1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5"),
+    ("linux_amd64", "linux-amd64", "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea"),
+    ("linux_arm64", "linux-arm64", "b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998"),
+]]

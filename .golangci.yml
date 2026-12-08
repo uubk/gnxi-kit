@@ -1,0 +1,26 @@
+# Run with: bazel run //tools/lint
+version: "2"
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unparam
+    - unused
+  settings:
+    staticcheck:
+      # QF are suggestions for another spelling of correct code.
+      checks: ["all", "-QF*"]
+  exclusions:
+    generated: strict
+    presets:
+      # Unchecked Close, Remove and writes to a terminal or a response.
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [errcheck, unparam]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "store",
+    srcs = [
+        "dir.go",
+        "kubernetes.go",
+        "store.go",
+        "tls.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/store",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "store_test",
+    srcs = [
+        "kubernetes_test.go",
+        "store_test.go",
+    ],
+    embed = [":store"],
+)

@@ -1,0 +1,62 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gnmi",
+    srcs = [
+        "clock.go",
+        "get.go",
+        "mux.go",
+        "path.go",
+        "proto.go",
+        "roles.go",
+        "server.go",
+        "set.go",
+        "source.go",
+        "stats.go",
+        "stream.go",
+        "subscribe.go",
+        "telemetry.go",
+        "telemetry_stream.go",
+        "transaction.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/gnmi",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//internal/rpcscope",
+        "//schema",
+        "//tree",
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "gnmi_test",
+    srcs = [
+        "get_test.go",
+        "mux_test.go",
+        "reference_test.go",
+        "set_test.go",
+        "state_test.go",
+        "subscribe_test.go",
+    ],
+    embed = [":gnmi"],
+    deps = [
+        "//auth",
+        "//gnmitest",
+        "//internal/modeltest",
+        "//schema",
+        "//store",
+        "//target",
+        "//testkit",
+        "//tree",
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//metadata",
+        "@org_golang_google_grpc//status",
+    ],
+)

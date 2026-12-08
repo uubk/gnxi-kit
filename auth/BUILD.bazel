@@ -1,0 +1,45 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "auth",
+    srcs = [
+        "auth.go",
+        "password.go",
+        "policy.go",
+        "reach.go",
+        "store.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/auth",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//store",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials",
+        "@org_golang_google_grpc//metadata",
+        "@org_golang_google_grpc//peer",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "auth_test",
+    srcs = [
+        "auth_test.go",
+        "policy_test.go",
+        "reach_test.go",
+        "restriction_test.go",
+        "target_test.go",
+    ],
+    embed = [":auth"],
+    deps = [
+        "//store",
+        "//testkit",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials",
+        "@org_golang_google_grpc//metadata",
+        "@org_golang_google_grpc//peer",
+        "@org_golang_google_grpc//status",
+    ],
+)

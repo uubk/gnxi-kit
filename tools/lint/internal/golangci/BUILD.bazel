@@ -1,0 +1,9 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "golangci",
+    srcs = ["golangci.go"],
+    importpath = "github.com/uubk/gnxi-kit/tools/lint/internal/golangci",
+    visibility = ["//tools/lint:__subpackages__"],
+    deps = ["//internal/runfiles"],
+)
