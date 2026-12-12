@@ -48,26 +48,47 @@ func tlsAt(s Store, err error) (TLS, error) {
 // Load reads what the location holds: the certificate and its key, nil
 // both where neither is there, and the client CAs, nil where they are not.
 func (t TLS) Load(ctx context.Context) (cert, key, clientCA []byte, err error) {
-	load := func(v Value) ([]byte, error) {
-		raw, err := v.Load(ctx)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return raw, err
-	}
-	if cert, err = load(t.Cert); err != nil {
+	if cert, key, err = t.loadPair(ctx); err != nil {
 		return nil, nil, nil, err
 	}
-	if key, err = load(t.Key); err != nil {
-		return nil, nil, nil, err
-	}
-	if (cert == nil) != (key == nil) {
-		return nil, nil, nil, fmt.Errorf("%s and %s go together: %v holds one of them", TLSCertKey, TLSKeyKey, t.Cert.Store)
-	}
-	if clientCA, err = load(t.ClientCA); err != nil {
+	if clientCA, err = loadOptional(ctx, t.ClientCA); err != nil {
 		return nil, nil, nil, err
 	}
 	return cert, key, clientCA, nil
+}
+
+// LoadPair requires the certificate and key and skips the client CAs.
+func (t TLS) LoadPair(ctx context.Context) (cert, key []byte, err error) {
+	cert, key, err = t.loadPair(ctx)
+	if err == nil && cert == nil {
+		return nil, nil, fmt.Errorf("%v: missing %s and %s: %w", t.Cert.Store, t.Cert.Name, t.Key.Name, fs.ErrNotExist)
+	}
+	return cert, key, err
+}
+
+func (t TLS) loadPair(ctx context.Context) (cert, key []byte, err error) {
+	if cert, err = loadOptional(ctx, t.Cert); err != nil {
+		return nil, nil, err
+	}
+	if key, err = loadOptional(ctx, t.Key); err != nil {
+		return nil, nil, err
+	}
+	if (cert == nil) != (key == nil) {
+		missing := t.Key
+		if cert == nil {
+			missing = t.Cert
+		}
+		return nil, nil, fmt.Errorf("%s and %s go together: %v: missing %s: %w", t.Cert.Name, t.Key.Name, missing.Store, missing.Name, fs.ErrNotExist)
+	}
+	return cert, key, nil
+}
+
+func loadOptional(ctx context.Context, v Value) ([]byte, error) {
+	raw, err := v.Load(ctx)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return raw, err
 }
 
 // Save writes the values given, nil for one left as it is, in one Save.
