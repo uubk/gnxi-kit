@@ -2,6 +2,8 @@ package metrics
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -116,6 +118,26 @@ func TestScrapeLimit(t *testing.T) {
 	wg.Wait()
 	if get(PathMetrics) != http.StatusOK {
 		t.Error("scrape slot not released")
+	}
+}
+
+func TestServe(t *testing.T) {
+	for _, cancelFirst := range []bool{true, false} {
+		lis, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		if cancelFirst {
+			cancel()
+		} else {
+			lis.Close()
+		}
+		err = Serve(ctx, lis, nil, slog.New(slog.DiscardHandler))
+		cancel()
+		if cancelFirst && err != nil || !cancelFirst && !errors.Is(err, net.ErrClosed) {
+			t.Errorf("cancel first %v: %v", cancelFirst, err)
+		}
 	}
 }
 
