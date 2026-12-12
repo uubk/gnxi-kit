@@ -87,7 +87,7 @@ func Handler(r *Registry, targets func() []Status) http.Handler {
 
 // Serve serves h on lis until ctx is done, and closes lis.
 func Serve(ctx context.Context, lis net.Listener, h http.Handler, log *slog.Logger) {
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 30 * time.Second}
 	stop := context.AfterFunc(ctx, func() { srv.Close() })
 	defer stop()
 	if err := srv.Serve(lis); err != nil && !errors.Is(err, http.ErrServerClosed) {

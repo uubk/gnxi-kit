@@ -296,7 +296,16 @@ func number(v float64) string {
 
 // Handler serves the metrics to a GET.
 func (r *Registry) Handler() http.Handler {
+	// Allow two Prometheus replicas to scrape together.
+	slots := make(chan struct{}, 2)
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			http.Error(w, "too many concurrent scrapes", http.StatusServiceUnavailable)
+			return
+		}
 		w.Header().Set("Content-Type", ContentType)
 		_ = r.Write(w)
 	})

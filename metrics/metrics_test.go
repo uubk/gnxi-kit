@@ -79,6 +79,46 @@ func TestWriteStopsOnError(t *testing.T) {
 	}
 }
 
+func TestScrapeLimit(t *testing.T) {
+	r := &Registry{}
+	started := make(chan struct{}, 3)
+	resume := make(chan struct{})
+	r.GaugeFunc("busy", "Busy.", nil, func(emit Emit) {
+		started <- struct{}{}
+		<-resume
+		emit(1)
+	})
+	h := Handler(r, nil)
+	get := func(path string) int {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w.Code
+	}
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { get(PathMetrics) })
+		<-started
+	}
+	if get(PathHealthy) != http.StatusOK {
+		t.Error("scrapes block health checks")
+	}
+	result := make(chan int, 1)
+	go func() { result <- get(PathMetrics) }()
+	select {
+	case <-started:
+		t.Error("third concurrent scrape reached the collector")
+	case code := <-result:
+		if code != http.StatusServiceUnavailable {
+			t.Errorf("overload: got %d", code)
+		}
+	}
+	close(resume)
+	wg.Wait()
+	if get(PathMetrics) != http.StatusOK {
+		t.Error("scrape slot not released")
+	}
+}
+
 func TestSampleTime(t *testing.T) {
 	r := &Registry{}
 	r.GaugeFuncAt("up", "Up.", nil, func(emit EmitAt) { emit(time.Unix(0, 0), 1) })
