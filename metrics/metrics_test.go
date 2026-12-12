@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,6 +62,20 @@ x_func{area="b"} 2
 	}
 	if b.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	}
+}
+
+func TestWriteStopsOnError(t *testing.T) {
+	r := &Registry{}
+	r.Gauge("first", "First.", "large").Set(1, strings.Repeat("a", 64<<10))
+	r.GaugeFunc("second", "Second.", nil, func(Emit) {
+		t.Error("collected another family after the writer failed")
+	})
+	client, server := net.Pipe()
+	client.Close()
+	defer server.Close()
+	if err := r.Write(server); err == nil {
+		t.Error("lost write error")
 	}
 }
 

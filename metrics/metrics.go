@@ -7,6 +7,7 @@
 package metrics
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"math"
@@ -166,11 +167,23 @@ func (r *Registry) Write(w io.Writer) error {
 	r.mu.Lock()
 	families := slices.Clone(r.families)
 	r.mu.Unlock()
-	var b strings.Builder
+	var b bytes.Buffer
 	for _, f := range families {
-		f.write(&b)
+		all := f.snapshot()
+		if len(all) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n", f.name, helpEscaper.Replace(f.help), f.name, f.kind)
+		for _, s := range all {
+			f.write(&b, s)
+			if b.Len() >= 32<<10 {
+				if _, err := b.WriteTo(w); err != nil {
+					return err
+				}
+			}
+		}
 	}
-	_, err := io.WriteString(w, b.String())
+	_, err := b.WriteTo(w)
 	return err
 }
 
@@ -195,29 +208,22 @@ func (f *family) snapshot() []series {
 	return out
 }
 
-func (f *family) write(b *strings.Builder) {
-	all := f.snapshot()
-	if len(all) == 0 {
+func (f *family) write(b *bytes.Buffer, s series) {
+	if f.kind != typeHistogram {
+		s.sample(b, f.name, f.labels, "", s.value)
 		return
 	}
-	fmt.Fprintf(b, "# HELP %s %s\n# TYPE %s %s\n", f.name, helpEscaper.Replace(f.help), f.name, f.kind)
-	for _, s := range all {
-		if f.kind != typeHistogram {
-			sample(b, f.name, f.labels, s.values, "", s.value)
-			continue
+	var n uint64
+	for i, c := range s.counts {
+		n += c
+		le := "+Inf"
+		if i < len(f.buckets) {
+			le = number(f.buckets[i])
 		}
-		var n uint64
-		for i, c := range s.counts {
-			n += c
-			le := "+Inf"
-			if i < len(f.buckets) {
-				le = number(f.buckets[i])
-			}
-			sample(b, f.name+"_bucket", f.labels, s.values, le, float64(n))
-		}
-		sample(b, f.name+"_sum", f.labels, s.values, "", s.sum)
-		sample(b, f.name+"_count", f.labels, s.values, "", float64(n))
+		s.sample(b, f.name+"_bucket", f.labels, le, float64(n))
 	}
+	s.sample(b, f.name+"_sum", f.labels, "", s.sum)
+	s.sample(b, f.name+"_count", f.labels, "", float64(n))
 }
 
 var (
@@ -226,7 +232,7 @@ var (
 )
 
 // sample writes one line; le is the bound of a bucket, empty for none.
-func sample(b *strings.Builder, name string, labels, values []string, le string, v float64) {
+func (s *series) sample(b *bytes.Buffer, name string, labels []string, le string, v float64) {
 	b.WriteString(name)
 	if len(labels) > 0 || le != "" {
 		b.WriteByte('{')
@@ -234,7 +240,7 @@ func sample(b *strings.Builder, name string, labels, values []string, le string,
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			fmt.Fprintf(b, `%s="%s"`, l, labelEscaper.Replace(values[i]))
+			fmt.Fprintf(b, `%s="%s"`, l, labelEscaper.Replace(s.values[i]))
 		}
 		if le != "" {
 			if len(labels) > 0 {

@@ -1,6 +1,7 @@
 # Known limits
 
 - A target serves one configuration module and any number of state modules. Only telemetry reads and subscriptions support wildcard paths. Set does not support `union_replace`.
+- A scrape sorts one metric family in memory at a time. Collectors must bound the number of distinct label sets in a family.
 - Trees carry explicit values. YANG defaults are declared in the module, not materialized in snapshots.
 - Leafrefs address explicit values through module-local paths without predicates. The backend checks names that refer across targets.
 - Gateway Credentialz rotates existing password accounts; the gateway has no SSH host keys, authorized keys or principals. Target backends decide which SSH credentials they support.
