@@ -79,6 +79,24 @@ func TestWriteStopsOnError(t *testing.T) {
 	}
 }
 
+func TestSampleTime(t *testing.T) {
+	r := &Registry{}
+	r.GaugeFuncAt("up", "Up.", nil, func(emit EmitAt) { emit(time.Unix(0, 0), 1) })
+	r.CounterFuncAt("bytes_total", "Bytes.", []string{"port"}, func(emit EmitAt) {
+		emit(time.Unix(123, 456789000), 42, "a")
+		emit(time.Time{}, 3, "b")
+	})
+	var b strings.Builder
+	if err := r.Write(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "\nup 1 0\n") || !strings.HasSuffix(b.String(), `bytes_total{port="a"} 42 123456
+bytes_total{port="b"} 3
+`) {
+		t.Error(b.String())
+	}
+}
+
 func TestHandler(t *testing.T) {
 	r := &Registry{}
 	r.Gauge("x_up", "Up.").Set(1)

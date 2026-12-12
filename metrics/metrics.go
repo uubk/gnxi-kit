@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ContentType is the media type of what Write writes.
@@ -41,7 +42,7 @@ type family struct {
 	// buckets are the upper bounds of a histogram, ascending, without +Inf.
 	buckets []float64
 	// collect tells the samples of a family that keeps none.
-	collect func(Emit)
+	collect func(EmitAt)
 
 	mu     sync.Mutex
 	series map[string]*series
@@ -51,6 +52,7 @@ type family struct {
 type series struct {
 	values []string
 	value  float64
+	at     time.Time
 	// counts holds, per bucket and then for +Inf, the observations up to
 	// its bound that fit no bucket before it.
 	counts []uint64
@@ -150,14 +152,35 @@ func (h Histogram) Observe(v float64, labelValues ...string) {
 // Emit tells one sample of a metric whose samples a function tells.
 type Emit func(value float64, labelValues ...string)
 
+// EmitAt tells when a sample was measured. A zero time uses the scrape time.
+// Collectors must stop emitting expired samples: Prometheus may retain the
+// last explicit timestamp until its lookback window expires.
+type EmitAt func(at time.Time, value float64, labelValues ...string)
+
+func atScrape(collect func(Emit)) func(EmitAt) {
+	return func(emit EmitAt) {
+		collect(func(v float64, labels ...string) { emit(time.Time{}, v, labels...) })
+	}
+}
+
 // GaugeFunc registers a gauge whose samples collect tells at each scrape.
 // collect reads memory only: it must not block, read a device or the network.
 func (r *Registry) GaugeFunc(name, help string, labels []string, collect func(Emit)) {
-	r.add(&family{name: name, help: help, kind: typeGauge, labels: labels, collect: collect})
+	r.GaugeFuncAt(name, help, labels, atScrape(collect))
 }
 
 // CounterFunc is GaugeFunc for a count that only grows, kept elsewhere.
 func (r *Registry) CounterFunc(name, help string, labels []string, collect func(Emit)) {
+	r.CounterFuncAt(name, help, labels, atScrape(collect))
+}
+
+// GaugeFuncAt is GaugeFunc with a measurement time per sample.
+func (r *Registry) GaugeFuncAt(name, help string, labels []string, collect func(EmitAt)) {
+	r.add(&family{name: name, help: help, kind: typeGauge, labels: labels, collect: collect})
+}
+
+// CounterFuncAt is CounterFunc with a measurement time per sample.
+func (r *Registry) CounterFuncAt(name, help string, labels []string, collect func(EmitAt)) {
 	r.add(&family{name: name, help: help, kind: typeCounter, labels: labels, collect: collect})
 }
 
@@ -191,11 +214,11 @@ func (r *Registry) Write(w io.Writer) error {
 func (f *family) snapshot() []series {
 	var out []series
 	if f.collect != nil {
-		f.collect(func(v float64, values ...string) {
+		f.collect(func(at time.Time, v float64, values ...string) {
 			if len(values) != len(f.labels) {
 				panic(fmt.Sprintf("metrics: %s takes %d label values, not %d", f.name, len(f.labels), len(values)))
 			}
-			out = append(out, series{values: slices.Clone(values), value: v})
+			out = append(out, series{values: slices.Clone(values), value: v, at: at})
 		})
 	} else {
 		f.mu.Lock()
@@ -252,6 +275,10 @@ func (s *series) sample(b *bytes.Buffer, name string, labels []string, le string
 	}
 	b.WriteByte(' ')
 	b.WriteString(number(v))
+	if !s.at.IsZero() {
+		b.WriteByte(' ')
+		b.WriteString(strconv.FormatInt(s.at.UnixMilli(), 10))
+	}
 	b.WriteByte('\n')
 }
 
