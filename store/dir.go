@@ -24,6 +24,17 @@ func newDir(dir string) (Dir, error) {
 	return Dir(dir), nil
 }
 
+func existingDir(dir string) (Dir, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("%s is not a directory", dir)
+	}
+	return Dir(dir), nil
+}
+
 func (d Dir) path(name string) string { return filepath.Join(string(d), name) }
 
 func (d Dir) Load(_ context.Context, name string) ([]byte, error) {

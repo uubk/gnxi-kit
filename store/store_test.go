@@ -94,6 +94,35 @@ func TestOpenLocation(t *testing.T) {
 	}
 }
 
+func TestOpenExisting(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "missing")
+	if _, err := store.OpenExisting(dir, false); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("OpenExisting: %v; want fs.ErrNotExist", err)
+	}
+	if _, err := store.OpenExistingTLS(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("OpenExistingTLS: %v; want fs.ErrNotExist", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stat after opening missing directory: %v", err)
+	}
+	if _, err := store.OpenTLS(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenExisting(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenExisting(file, false); err == nil || !strings.Contains(err.Error(), file) || strings.Contains(err.Error(), "mkdir") {
+		t.Errorf("OpenExisting of a file: %v", err)
+	}
+	if _, err := store.OpenExistingTLS("configmap:gw"); err == nil || !strings.Contains(err.Error(), "name a Secret") {
+		t.Errorf("OpenExistingTLS of a ConfigMap: %v", err)
+	}
+}
+
 // Files are written whole: a Save of several leaves each old or new, and a
 // failed one none of them new.
 func TestDirSaveSeveral(t *testing.T) {

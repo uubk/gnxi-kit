@@ -27,7 +27,15 @@ type TLS struct {
 // OpenTLS opens the TLS at location: a directory, created when missing, or
 // a Secret, created as one of the type kubernetes.io/tls.
 func OpenTLS(location string) (TLS, error) {
-	s, err := Open(location, true)
+	return tlsAt(Open(location, true))
+}
+
+// OpenExistingTLS is like OpenTLS but requires a local directory to exist.
+func OpenExistingTLS(location string) (TLS, error) {
+	return tlsAt(OpenExisting(location, true))
+}
+
+func tlsAt(s Store, err error) (TLS, error) {
 	if err != nil {
 		return TLS{}, err
 	}
