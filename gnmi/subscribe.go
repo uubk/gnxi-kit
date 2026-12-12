@@ -85,12 +85,21 @@ func (s *Server) subscribe(stream gpb.GNMI_SubscribeServer, telemetry bool, open
 		return err
 	}
 	sc := s.subscribed(subs, use)
+	perModel := list.GetMode() == gpb.SubscriptionList_STREAM && list.GetEncoding() == gpb.Encoding_PROTO
+	if perModel {
+		for i, tr := range sc.trees {
+			sc.optional[i] = tr.state
+		}
+	}
 	v, err := s.view(sc)
 	if err != nil {
 		return err
 	}
 	if open != nil {
 		defer open(list.GetMode())()
+	}
+	if list.GetMode() == gpb.SubscriptionList_STREAM {
+		return s.stream(stream, list, subs, v)
 	}
 	if !list.GetUpdatesOnly() {
 		if err := s.sendAll(stream, list, subs, v); err != nil {
@@ -100,14 +109,10 @@ func (s *Server) subscribe(stream gpb.GNMI_SubscribeServer, telemetry bool, open
 	if err := sendSync(stream); err != nil {
 		return err
 	}
-	switch list.GetMode() {
-	case gpb.SubscriptionList_ONCE:
-		return nil
-	case gpb.SubscriptionList_POLL:
+	if list.GetMode() == gpb.SubscriptionList_POLL {
 		return s.poll(stream, list, subs, sc)
-	default:
-		return s.stream(stream, list, subs, v)
 	}
+	return nil
 }
 
 // subscriptions checks the subscriptions of list. A list without
