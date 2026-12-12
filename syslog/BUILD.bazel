@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "syslog",
+    srcs = [
+        "message.go",
+        "stream.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/syslog",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "syslog_test",
+    srcs = [
+        "message_test.go",
+        "stream_test.go",
+    ],
+    embed = [":syslog"],
+)
