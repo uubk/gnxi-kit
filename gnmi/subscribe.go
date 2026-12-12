@@ -93,7 +93,7 @@ func (s *Server) subscribe(stream gpb.GNMI_SubscribeServer, telemetry bool, open
 		defer open(list.GetMode())()
 	}
 	if !list.GetUpdatesOnly() {
-		if err := sendAll(stream, list, subs, v); err != nil {
+		if err := s.sendAll(stream, list, subs, v); err != nil {
 			return err
 		}
 	}
@@ -234,7 +234,7 @@ func rawJSON(u *gpb.Update, enc gpb.Encoding) []byte {
 
 // sendAll sends the whole value at every subscribed path that holds data,
 // in one notification; none when no path holds data.
-func sendAll(stream gpb.GNMI_SubscribeServer, list *gpb.SubscriptionList, subs []*subscription, v view) error {
+func (s *Server) sendAll(stream gpb.GNMI_SubscribeServer, list *gpb.SubscriptionList, subs []*subscription, v view) error {
 	n := &gpb.Notification{Prefix: list.GetPrefix(), Timestamp: v.time()}
 	for _, sub := range subs {
 		if sub.sel != nil {
@@ -242,7 +242,7 @@ func sendAll(stream gpb.GNMI_SubscribeServer, list *gpb.SubscriptionList, subs [
 			n.Prefix = part.Prefix
 			n.Update = append(n.Update, part.Update...)
 			if sub.sample {
-				sub.samples(&gpb.Notification{}, part.Update, time.Now())
+				sub.samples(&gpb.Notification{}, part.Update, s.clock.Now())
 			}
 			continue
 		}
@@ -301,7 +301,7 @@ func (s *Server) poll(stream gpb.GNMI_SubscribeServer, list *gpb.SubscriptionLis
 		if err != nil {
 			return err
 		}
-		if err := sendAll(stream, list, subs, v); err != nil {
+		if err := s.sendAll(stream, list, subs, v); err != nil {
 			return err
 		}
 		if err := sendSync(stream); err != nil {
