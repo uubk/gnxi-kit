@@ -46,13 +46,23 @@ func Usage(local string) string {
 // of its name, else a directory, created when missing. secrets refuses a
 // ConfigMap, which any reader of the namespace's ConfigMaps reads.
 func Open(location string, secrets bool) (Store, error) {
+	return open(location, secrets, newDir)
+}
+
+// OpenExisting is like Open but requires a local directory to exist.
+// Kubernetes objects are still looked up on use.
+func OpenExisting(location string, secrets bool) (Store, error) {
+	return open(location, secrets, existingDir)
+}
+
+func open(location string, secrets bool, openDir func(string) (Dir, error)) (Store, error) {
 	if s, ok, err := object(location, secrets); ok {
 		return s, err
 	}
 	if location == "" {
 		return nil, errors.New("no directory")
 	}
-	return newDir(location)
+	return openDir(location)
 }
 
 // Secret reads the value of the name as a secret of one line: its last

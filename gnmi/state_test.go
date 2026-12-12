@@ -33,6 +33,7 @@ func operModule(name string) *schema.Schema {
 
 type stateRig struct {
 	*subRig
+	server       *Server
 	a, b         *gnmitest.Source
 	aRoot, bRoot *schema.Node
 }
@@ -67,9 +68,9 @@ func newStateRig(t *testing.T, withB bool) *stateRig {
 	if withB {
 		r.b.Publish(r.oper(r.bRoot, itemX), t0)
 	}
-	srv := newServer(Model{Schema: modeltest.ConfigModule, Source: config}, slog.New(slog.DiscardHandler), r.clock,
+	r.server = newServer(Model{Schema: modeltest.ConfigModule, Source: config}, slog.New(slog.DiscardHandler), r.clock,
 		Model{Schema: a, Source: r.a}, Model{Schema: b, Source: r.b})
-	r.client = gnmitest.Serve(t, srv)
+	r.client = gnmitest.Serve(t, r.server)
 	return r
 }
 
@@ -225,10 +226,10 @@ func TestStreamStateArrives(t *testing.T) {
 	}
 
 	r.b.Withdraw()
-	quiet(t, s)
+	expect(t, s, `delete /b-oper/item`)
 
 	r.b.Publish(r.oper(r.bRoot, `{"name":"x","count":2,"up":true}`), t1)
-	expect(t, s, `/b-oper/item[name=x]/count 2`)
+	expect(t, s, `/b-oper/item[name=x]/name "x"; /b-oper/item[name=x]/count 2; /b-oper/item[name=x]/up true`)
 
 	// The other models still report.
 	r.a.Publish(r.oper(r.aRoot, `{"name":"x","count":1,"up":false}`), t1)
@@ -241,9 +242,123 @@ func TestStreamStatePath(t *testing.T) {
 	s := r.open(list(gpb.SubscriptionList_STREAM, sub("/a-oper/item[name=x]/up")))
 	expect(t, s, `/a-oper/item[name=x]/up true`, "sync")
 	r.a.Withdraw()
-	quiet(t, s)
+	expect(t, s, `delete /a-oper/item[name=x]/up`)
 	r.a.Publish(r.oper(r.aRoot, `{"name":"x","count":1,"up":false}`), t1)
 	expect(t, s, `/a-oper/item[name=x]/up false`)
+}
+
+type telemetryRigServer struct{ *Server }
+
+func (s telemetryRigServer) Subscribe(stream gpb.GNMI_SubscribeServer) error {
+	return s.TelemetrySubscribe(stream, nil)
+}
+
+func TestProtoModelTimes(t *testing.T) {
+	r := newStateRig(t, true)
+	r.client = gnmitest.Serve(t, telemetryRigServer{r.server})
+	const a, b = "/a-oper/item[name=x]/up", "/b-oper/item[name=x]/up"
+	p := sub(a)
+	p.HeartbeatInterval = uint64(time.Second)
+	req := list(gpb.SubscriptionList_STREAM, p, sample(b, 0))
+	req.GetSubscribe().Encoding = gpb.Encoding_PROTO
+	s := r.open(req)
+	check := func(path string, at time.Time) {
+		t.Helper()
+		got, n := next(t, s)
+		if got != path+" bool_val:true" || n.GetTimestamp() != at.UnixNano() {
+			t.Fatalf("got %s at %d, want %s at %d", got, n.GetTimestamp(), path, at.UnixNano())
+		}
+	}
+	check(a, t1)
+	check(b, t0)
+	expect(t, s, "sync")
+	r.clock.advance(t, time.Second)
+	check(a, t1)
+	check(b, t0)
+	r.b.Withdraw()
+	r.clock.advance(t, time.Second)
+	check(a, t1)
+	expect(t, s, "delete "+b)
+}
+
+func TestProtoRootSample(t *testing.T) {
+	r := newStateRig(t, true)
+	r.client = gnmitest.Serve(t, telemetryRigServer{r.server})
+	p := sample("/", 0)
+	p.SuppressRedundant = true
+	req := list(gpb.SubscriptionList_STREAM, p)
+	req.GetSubscribe().Encoding = gpb.Encoding_PROTO
+	req.GetSubscribe().UpdatesOnly = true
+	s := r.open(req)
+	expect(t, s, "sync")
+	r.clock.advance(t, time.Second)
+	for _, root := range []string{"demo", "a-oper", "b-oper"} {
+		got, n := next(t, s)
+		if !strings.HasPrefix(got, "/"+root+"/") || len(n.GetDelete()) != 0 {
+			t.Fatalf("sample of %s: %s", root, got)
+		}
+	}
+	r.b.Publish(r.oper(r.bRoot, ""), t0)
+	r.clock.advance(t, time.Second)
+	if got, n := next(t, s); len(n.GetDelete()) != 3 || n.GetTimestamp() != t0.UnixNano() {
+		t.Fatalf("empty b sample: %s at %d", got, n.GetTimestamp())
+	}
+}
+
+func TestProtoLateModel(t *testing.T) {
+	r := newStateRig(t, false)
+	r.client = gnmitest.Serve(t, telemetryRigServer{r.server})
+	const a, b = "/a-oper/item[name=x]/up", "/b-oper/item[name=x]/up"
+	req := list(gpb.SubscriptionList_STREAM, sub(a), sub(b))
+	expect(t, r.open(req), "Unavailable")
+	req.GetSubscribe().Encoding = gpb.Encoding_PROTO
+	s := r.open(req)
+	expect(t, s, a+" bool_val:true", "sync")
+	r.b.Publish(r.oper(r.bRoot, itemX), t0)
+	if got, n := next(t, s); got != b+" bool_val:true" || n.GetTimestamp() != t0.UnixNano() {
+		t.Fatalf("late model: %s at %d", got, n.GetTimestamp())
+	}
+	r.src.Withdraw()
+	mixed := list(gpb.SubscriptionList_STREAM, sub(a), sub(b), sub("/demo"))
+	mixed.GetSubscribe().Encoding = gpb.Encoding_PROTO
+	expect(t, r.open(mixed), "Unavailable")
+	r.a.Withdraw()
+	r.b.Withdraw()
+	for _, paths := range [][]*gpb.Subscription{{sub(b)}, {sub(a), sub(b)}} {
+		r.b.Withdraw()
+		cold := list(gpb.SubscriptionList_STREAM, paths...)
+		cold.GetSubscribe().Encoding = gpb.Encoding_PROTO
+		stream := r.open(cold)
+		quiet(t, stream)
+		r.b.Publish(r.oper(r.bRoot, itemX), t0)
+		expect(t, stream, b+" bool_val:true", "sync")
+	}
+}
+
+func TestProtoWithdrawal(t *testing.T) {
+	for _, mode := range []gpb.SubscriptionMode{gpb.SubscriptionMode_ON_CHANGE, gpb.SubscriptionMode_SAMPLE} {
+		t.Run(mode.String(), func(t *testing.T) {
+			r := newStateRig(t, false)
+			r.client = gnmitest.Serve(t, telemetryRigServer{r.server})
+			const path = "/a-oper/item[name=x]/up"
+			p := sub(path)
+			p.Mode = mode
+			req := list(gpb.SubscriptionList_STREAM, p)
+			req.GetSubscribe().Encoding = gpb.Encoding_PROTO
+			s := r.open(req)
+			expect(t, s, path+" bool_val:true", "sync")
+			r.a.Withdraw()
+			if mode == gpb.SubscriptionMode_SAMPLE {
+				r.clock.advance(t, time.Second)
+			}
+			expect(t, s, "delete "+path)
+			r.a.Publish(r.oper(r.aRoot, itemX), t1)
+			if mode == gpb.SubscriptionMode_SAMPLE {
+				r.clock.advance(t, time.Second)
+			}
+			expect(t, s, path+" bool_val:true")
+		})
+	}
 }
 
 func TestOnceRootWithoutSomeState(t *testing.T) {
@@ -253,7 +368,7 @@ func TestOnceRootWithoutSomeState(t *testing.T) {
 	expect(t, r.open(list(gpb.SubscriptionList_ONCE, sub("/"))), "Unavailable")
 }
 
-// A model without data keeps its own samples back, not those of the others.
+// Withdrawing one model leaves the others in the sample.
 func TestSampleWithoutSomeState(t *testing.T) {
 	r := newStateRig(t, true)
 	s := r.open(list(gpb.SubscriptionList_STREAM,
@@ -263,9 +378,9 @@ func TestSampleWithoutSomeState(t *testing.T) {
 
 	r.b.Withdraw()
 	r.clock.advance(t, time.Second)
-	expect(t, s, `/a-oper/item[name=x]/up true; /demo/system/host-name "r1"; `+root+`}`)
+	expect(t, s, `/a-oper/item[name=x]/up true; /demo/system/host-name "r1"; `+root+`}; delete /b-oper/item[name=x]/up`)
 
-	// Back: sampled again, and not reported as deleted in between.
+	// Back: sampled again.
 	r.b.Publish(r.oper(r.bRoot, `{"name":"x","count":1,"up":false}`), t1)
 	r.clock.advance(t, time.Second)
 	expect(t, s, `/a-oper/item[name=x]/up true; /b-oper/item[name=x]/up false; /demo/system/host-name "r1"; `+root+`,"b-oper":{"item":[{"name":"x","count":1,"up":false}]}}`)

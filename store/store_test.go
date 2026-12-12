@@ -94,6 +94,87 @@ func TestOpenLocation(t *testing.T) {
 	}
 }
 
+func TestOpenExisting(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "missing")
+	if _, err := store.OpenExisting(dir, false); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("OpenExisting: %v; want fs.ErrNotExist", err)
+	}
+	if _, err := store.OpenExistingTLS(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("OpenExistingTLS: %v; want fs.ErrNotExist", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stat after opening missing directory: %v", err)
+	}
+	if _, err := store.OpenTLS(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenExisting(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.OpenExisting(file, false); err == nil || !strings.Contains(err.Error(), file) || strings.Contains(err.Error(), "mkdir") {
+		t.Errorf("OpenExisting of a file: %v", err)
+	}
+	if _, err := store.OpenExistingTLS("configmap:gw"); err == nil || !strings.Contains(err.Error(), "name a Secret") {
+		t.Errorf("OpenExistingTLS of a ConfigMap: %v", err)
+	}
+}
+
+func TestTLSMissingPair(t *testing.T) {
+	for _, tc := range []struct {
+		present, missing string
+	}{
+		{"tls.crt", "tls.key"},
+		{"tls.key", "tls.crt"},
+		{"", "tls.crt and tls.key"},
+	} {
+		dir := t.TempDir()
+		loc, err := store.OpenExistingTLS(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.present != "" {
+			if err := os.WriteFile(filepath.Join(dir, tc.present), []byte("pem"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, _, err := loc.LoadPair(t.Context()); !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "missing "+tc.missing) {
+			t.Errorf("LoadPair missing %s: %v", tc.missing, err)
+		}
+		cert, key, _, err := loc.Load(t.Context())
+		if tc.present == "" {
+			if err != nil || cert != nil || key != nil {
+				t.Errorf("Load without a pair: %q %q %v", cert, key, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "missing "+tc.missing) {
+			t.Errorf("Load missing %s: %v", tc.missing, err)
+		}
+	}
+}
+
+func TestTLSLoadPairIgnoresClientCA(t *testing.T) {
+	dir := t.TempDir()
+	loc, err := store.OpenExistingTLS(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loc.Save(t.Context(), []byte("cert"), []byte("key"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, store.CAKey), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if cert, key, err := loc.LoadPair(t.Context()); err != nil || string(cert) != "cert" || string(key) != "key" {
+		t.Errorf("LoadPair: %q %q %v", cert, key, err)
+	}
+	if _, _, _, err := loc.Load(t.Context()); err == nil || !strings.Contains(err.Error(), store.CAKey) {
+		t.Errorf("Load with unreadable client CAs: %v", err)
+	}
+}
+
 // Files are written whole: a Save of several leaves each old or new, and a
 // failed one none of them new.
 func TestDirSaveSeveral(t *testing.T) {

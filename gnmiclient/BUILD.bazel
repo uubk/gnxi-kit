@@ -1,0 +1,33 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gnmiclient",
+    srcs = [
+        "dial.go",
+        "subscriber.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/gnmiclient",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//backoff",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//credentials",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//keepalive",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "gnmiclient_test",
+    srcs = ["dial_test.go"],
+    embed = [":gnmiclient"],
+    deps = [
+        "//testkit",
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//keepalive",
+    ],
+)

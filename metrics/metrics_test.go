@@ -2,6 +2,9 @@ package metrics
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,6 +64,98 @@ x_func{area="b"} 2
 	}
 	if b.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	}
+}
+
+func TestWriteStopsOnError(t *testing.T) {
+	r := &Registry{}
+	r.Gauge("first", "First.", "large").Set(1, strings.Repeat("a", 64<<10))
+	r.GaugeFunc("second", "Second.", nil, func(Emit) {
+		t.Error("collected another family after the writer failed")
+	})
+	client, server := net.Pipe()
+	client.Close()
+	defer server.Close()
+	if err := r.Write(server); err == nil {
+		t.Error("lost write error")
+	}
+}
+
+func TestScrapeLimit(t *testing.T) {
+	r := &Registry{}
+	started := make(chan struct{}, 3)
+	resume := make(chan struct{})
+	r.GaugeFunc("busy", "Busy.", nil, func(emit Emit) {
+		started <- struct{}{}
+		<-resume
+		emit(1)
+	})
+	h := Handler(r, nil)
+	get := func(path string) int {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w.Code
+	}
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { get(PathMetrics) })
+		<-started
+	}
+	if get(PathHealthy) != http.StatusOK {
+		t.Error("scrapes block health checks")
+	}
+	result := make(chan int, 1)
+	go func() { result <- get(PathMetrics) }()
+	select {
+	case <-started:
+		t.Error("third concurrent scrape reached the collector")
+	case code := <-result:
+		if code != http.StatusServiceUnavailable {
+			t.Errorf("overload: got %d", code)
+		}
+	}
+	close(resume)
+	wg.Wait()
+	if get(PathMetrics) != http.StatusOK {
+		t.Error("scrape slot not released")
+	}
+}
+
+func TestServe(t *testing.T) {
+	for _, cancelFirst := range []bool{true, false} {
+		lis, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		if cancelFirst {
+			cancel()
+		} else {
+			lis.Close()
+		}
+		err = Serve(ctx, lis, nil, slog.New(slog.DiscardHandler))
+		cancel()
+		if cancelFirst && err != nil || !cancelFirst && !errors.Is(err, net.ErrClosed) {
+			t.Errorf("cancel first %v: %v", cancelFirst, err)
+		}
+	}
+}
+
+func TestSampleTime(t *testing.T) {
+	r := &Registry{}
+	r.GaugeFuncAt("up", "Up.", nil, func(emit EmitAt) { emit(time.Unix(0, 0), 1) })
+	r.CounterFuncAt("bytes_total", "Bytes.", []string{"port"}, func(emit EmitAt) {
+		emit(time.Unix(123, 456789000), 42, "a")
+		emit(time.Time{}, 3, "b")
+	})
+	var b strings.Builder
+	if err := r.Write(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "\nup 1 0\n") || !strings.HasSuffix(b.String(), `bytes_total{port="a"} 42 123456
+bytes_total{port="b"} 3
+`) {
+		t.Error(b.String())
 	}
 }
 

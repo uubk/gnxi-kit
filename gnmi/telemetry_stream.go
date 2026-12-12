@@ -67,15 +67,11 @@ func (sel *selection) below(tr *tree, old *data.Node, p data.Path, visit func(da
 func (s *Server) telemetryChanges(stream gpb.GNMI_SubscribeServer, subs []*subscription, v view, enc gpb.Encoding) error {
 	n := &gpb.Notification{Prefix: subs[0].sel.base}
 	for i, tr := range v.trees {
-		snap, _ := tr.Source.Current()
-		if snap == nil || snap == v.snaps[i] {
+		old, snap := s.change(v, i)
+		if snap == nil {
 			continue
 		}
-		old := data.Empty(tr.Root)
-		if prev := v.snaps[i]; prev != nil {
-			old = prev.Tree.WithoutSecrets()
-		}
-		v.snaps[i] = snap
+		old = old.WithoutSecrets()
 		n.Timestamp = max(n.Timestamp, snap.Time.UnixNano())
 		updates, deletes := data.InstanceLeaves(old, snap.Tree.WithoutSecrets(), data.Top(tr.Root))
 		for _, u := range updates {

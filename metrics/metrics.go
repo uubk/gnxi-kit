@@ -7,6 +7,7 @@
 package metrics
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"math"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ContentType is the media type of what Write writes.
@@ -40,7 +42,7 @@ type family struct {
 	// buckets are the upper bounds of a histogram, ascending, without +Inf.
 	buckets []float64
 	// collect tells the samples of a family that keeps none.
-	collect func(Emit)
+	collect func(EmitAt)
 
 	mu     sync.Mutex
 	series map[string]*series
@@ -50,6 +52,7 @@ type family struct {
 type series struct {
 	values []string
 	value  float64
+	at     time.Time
 	// counts holds, per bucket and then for +Inf, the observations up to
 	// its bound that fit no bucket before it.
 	counts []uint64
@@ -149,14 +152,35 @@ func (h Histogram) Observe(v float64, labelValues ...string) {
 // Emit tells one sample of a metric whose samples a function tells.
 type Emit func(value float64, labelValues ...string)
 
+// EmitAt tells when a sample was measured. A zero time uses the scrape time.
+// Collectors must stop emitting expired samples: Prometheus may retain the
+// last explicit timestamp until its lookback window expires.
+type EmitAt func(at time.Time, value float64, labelValues ...string)
+
+func atScrape(collect func(Emit)) func(EmitAt) {
+	return func(emit EmitAt) {
+		collect(func(v float64, labels ...string) { emit(time.Time{}, v, labels...) })
+	}
+}
+
 // GaugeFunc registers a gauge whose samples collect tells at each scrape.
 // collect reads memory only: it must not block, read a device or the network.
 func (r *Registry) GaugeFunc(name, help string, labels []string, collect func(Emit)) {
-	r.add(&family{name: name, help: help, kind: typeGauge, labels: labels, collect: collect})
+	r.GaugeFuncAt(name, help, labels, atScrape(collect))
 }
 
 // CounterFunc is GaugeFunc for a count that only grows, kept elsewhere.
 func (r *Registry) CounterFunc(name, help string, labels []string, collect func(Emit)) {
+	r.CounterFuncAt(name, help, labels, atScrape(collect))
+}
+
+// GaugeFuncAt is GaugeFunc with a measurement time per sample.
+func (r *Registry) GaugeFuncAt(name, help string, labels []string, collect func(EmitAt)) {
+	r.add(&family{name: name, help: help, kind: typeGauge, labels: labels, collect: collect})
+}
+
+// CounterFuncAt is CounterFunc with a measurement time per sample.
+func (r *Registry) CounterFuncAt(name, help string, labels []string, collect func(EmitAt)) {
 	r.add(&family{name: name, help: help, kind: typeCounter, labels: labels, collect: collect})
 }
 
@@ -166,11 +190,23 @@ func (r *Registry) Write(w io.Writer) error {
 	r.mu.Lock()
 	families := slices.Clone(r.families)
 	r.mu.Unlock()
-	var b strings.Builder
+	var b bytes.Buffer
 	for _, f := range families {
-		f.write(&b)
+		all := f.snapshot()
+		if len(all) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n", f.name, helpEscaper.Replace(f.help), f.name, f.kind)
+		for _, s := range all {
+			f.write(&b, s)
+			if b.Len() >= 32<<10 {
+				if _, err := b.WriteTo(w); err != nil {
+					return err
+				}
+			}
+		}
 	}
-	_, err := io.WriteString(w, b.String())
+	_, err := b.WriteTo(w)
 	return err
 }
 
@@ -178,11 +214,11 @@ func (r *Registry) Write(w io.Writer) error {
 func (f *family) snapshot() []series {
 	var out []series
 	if f.collect != nil {
-		f.collect(func(v float64, values ...string) {
+		f.collect(func(at time.Time, v float64, values ...string) {
 			if len(values) != len(f.labels) {
 				panic(fmt.Sprintf("metrics: %s takes %d label values, not %d", f.name, len(f.labels), len(values)))
 			}
-			out = append(out, series{values: slices.Clone(values), value: v})
+			out = append(out, series{values: slices.Clone(values), value: v, at: at})
 		})
 	} else {
 		f.mu.Lock()
@@ -195,29 +231,22 @@ func (f *family) snapshot() []series {
 	return out
 }
 
-func (f *family) write(b *strings.Builder) {
-	all := f.snapshot()
-	if len(all) == 0 {
+func (f *family) write(b *bytes.Buffer, s series) {
+	if f.kind != typeHistogram {
+		s.sample(b, f.name, f.labels, "", s.value)
 		return
 	}
-	fmt.Fprintf(b, "# HELP %s %s\n# TYPE %s %s\n", f.name, helpEscaper.Replace(f.help), f.name, f.kind)
-	for _, s := range all {
-		if f.kind != typeHistogram {
-			sample(b, f.name, f.labels, s.values, "", s.value)
-			continue
+	var n uint64
+	for i, c := range s.counts {
+		n += c
+		le := "+Inf"
+		if i < len(f.buckets) {
+			le = number(f.buckets[i])
 		}
-		var n uint64
-		for i, c := range s.counts {
-			n += c
-			le := "+Inf"
-			if i < len(f.buckets) {
-				le = number(f.buckets[i])
-			}
-			sample(b, f.name+"_bucket", f.labels, s.values, le, float64(n))
-		}
-		sample(b, f.name+"_sum", f.labels, s.values, "", s.sum)
-		sample(b, f.name+"_count", f.labels, s.values, "", float64(n))
+		s.sample(b, f.name+"_bucket", f.labels, le, float64(n))
 	}
+	s.sample(b, f.name+"_sum", f.labels, "", s.sum)
+	s.sample(b, f.name+"_count", f.labels, "", float64(n))
 }
 
 var (
@@ -226,7 +255,7 @@ var (
 )
 
 // sample writes one line; le is the bound of a bucket, empty for none.
-func sample(b *strings.Builder, name string, labels, values []string, le string, v float64) {
+func (s *series) sample(b *bytes.Buffer, name string, labels []string, le string, v float64) {
 	b.WriteString(name)
 	if len(labels) > 0 || le != "" {
 		b.WriteByte('{')
@@ -234,7 +263,7 @@ func sample(b *strings.Builder, name string, labels, values []string, le string,
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			fmt.Fprintf(b, `%s="%s"`, l, labelEscaper.Replace(values[i]))
+			fmt.Fprintf(b, `%s="%s"`, l, labelEscaper.Replace(s.values[i]))
 		}
 		if le != "" {
 			if len(labels) > 0 {
@@ -246,6 +275,10 @@ func sample(b *strings.Builder, name string, labels, values []string, le string,
 	}
 	b.WriteByte(' ')
 	b.WriteString(number(v))
+	if !s.at.IsZero() {
+		b.WriteByte(' ')
+		b.WriteString(strconv.FormatInt(s.at.UnixMilli(), 10))
+	}
 	b.WriteByte('\n')
 }
 
@@ -263,7 +296,16 @@ func number(v float64) string {
 
 // Handler serves the metrics to a GET.
 func (r *Registry) Handler() http.Handler {
+	// Allow two Prometheus replicas to scrape together.
+	slots := make(chan struct{}, 2)
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			http.Error(w, "too many concurrent scrapes", http.StatusServiceUnavailable)
+			return
+		}
 		w.Header().Set("Content-Type", ContentType)
 		_ = r.Write(w)
 	})
