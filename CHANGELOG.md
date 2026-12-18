@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/uubk/gnxi-kit/compare/v1.1.0...v2.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* Remove -insecure and -allow-cleartext-credentials, access.Flags.Insecure and Cleartext, and access.FlagInsecure and FlagCleartext. Supply -tls and always serve TLS. An empty TLS location generates and retains a self-signed identity.
+
+### Features
+
+* require gateway TLS and let Certz install initial client trust ([5b67344](https://github.com/uubk/gnxi-kit/commit/5b67344f4e83e0b71cba2e9313421e3bb7135315))
+
 ## [1.1.0](https://github.com/uubk/gnxi-kit/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 
