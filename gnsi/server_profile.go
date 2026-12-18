@@ -19,19 +19,20 @@ import (
 )
 
 // ServerProfile serves only system_default_profile. Each accepted upload
-// immediately replaces the server identity or trust anchors, and finalize
+// immediately replaces the server identity, trust anchors or CRLs, and finalize
 // persists the complete transaction.
 func ServerProfile(ctx context.Context, secrets store.Store, t TLS) (cpb.CertzServer, *tls.Config, error) {
 	cfg := t.Config.Clone()
 	if !slices.Contains(cfg.NextProtos, "h2") {
 		cfg.NextProtos = append(slices.Clone(cfg.NextProtos), "h2")
 	}
-	c, _, err := newCertificates(ctx, files{secrets}, &TLS{Config: cfg, ClientCAs: t.ClientCAs, Location: t.Location})
+	t.Config = cfg
+	c, _, err := newCertificates(ctx, files{secrets}, &t)
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(c.profiles) != 1 || c.profiles[defaultProfile].CRL != nil {
-		return nil, nil, errors.New("server profile cannot load additional profiles or revocation lists")
+	if len(c.profiles) != 1 {
+		return nil, nil, errors.New("server profile cannot load additional profiles")
 	}
 	c.single = true
 	return &certzServer{c: c}, c.serverConfig(), nil
@@ -39,7 +40,7 @@ func ServerProfile(ctx context.Context, secrets store.Store, t TLS) (cpb.CertzSe
 
 // serverEntity validates server-only entities before they are made visible.
 // The shared profile store consumes PEM; DER input is normalized here.
-func serverEntity(e *cpb.Entity, verifies bool) (*cpb.Entity, error) {
+func serverEntity(e *cpb.Entity) (*cpb.Entity, error) {
 	if e.GetVersion() == "" {
 		return nil, status.Error(codes.InvalidArgument, "an entity needs a version")
 	}
@@ -50,15 +51,14 @@ func serverEntity(e *cpb.Entity, verifies bool) (*cpb.Entity, error) {
 	case *cpb.Entity_CertificateChain:
 		chain = x.CertificateChain
 	case *cpb.Entity_TrustBundle:
-		if !verifies {
-			return nil, status.Error(codes.FailedPrecondition, "server does not verify client certificates")
-		}
 		chain = x.TrustBundle
 		trust = true
+	case *cpb.Entity_CertificateRevocationListBundle:
+		return e, nil
 	case nil:
 		return nil, status.Error(codes.InvalidArgument, "empty entity")
 	default:
-		return nil, status.Error(codes.Unimplemented, "server profile takes only certificate chains and trust anchors")
+		return nil, status.Error(codes.Unimplemented, "server profile takes only certificate chains, trust anchors and CRLs")
 	}
 	if chain == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty chain")

@@ -35,6 +35,9 @@ type TLS struct {
 	// ClientCAs is the PEM of Config.ClientCAs; nil when the gateway
 	// authenticates no client certificate.
 	ClientCAs []byte
+	// VerifyWithCAs checks the connection once Certz installs the first
+	// client CAs on a server that starts without them.
+	VerifyWithCAs func(tls.ConnectionState) error
 	// Location is where the certificate, its key and ClientCAs were read
 	// from, and where Certz keeps what it rotates of them.
 	Location store.TLS
@@ -46,11 +49,10 @@ type certificates struct {
 	files files
 	// base is the server TLS of the flags, nil for none, and location
 	// where its certificate, key and client CAs are kept.
-	base     *tls.Config
-	location store.TLS
-	// authenticates says that client certificates are verified.
-	authenticates bool
-	// single restricts rotations to the gateway's certificate and trust anchors.
+	base          *tls.Config
+	location      store.TLS
+	verifyWithCAs func(tls.ConnectionState) error
+	// single restricts rotations to the gateway's profile.
 	single bool
 
 	// busy is held by the one Rotate, AddProfile or DeleteProfile in
@@ -71,7 +73,7 @@ func newCertificates(ctx context.Context, f files, t *TLS) (*certificates, []str
 		if t.Config == nil || len(t.Config.Certificates) == 0 {
 			return nil, nil, errors.New("base TLS needs a server certificate")
 		}
-		c.base, c.authenticates, c.location = t.Config, t.ClientCAs != nil, t.Location
+		c.base, c.location, c.verifyWithCAs = t.Config, t.Location, t.VerifyWithCAs
 		if c.location.Cert.Store == nil {
 			return nil, nil, errors.New("base TLS needs the location it was read from")
 		}
@@ -80,7 +82,7 @@ func newCertificates(ctx context.Context, f files, t *TLS) (*certificates, []str
 			return nil, nil, err
 		}
 		start.Cert = cert
-		if c.authenticates {
+		if t.ClientCAs != nil {
 			start.Trust = &entity{PEM: string(t.ClientCAs), flags: true}
 		}
 	}
@@ -91,7 +93,7 @@ func newCertificates(ctx context.Context, f files, t *TLS) (*certificates, []str
 	var notes []string
 	d := kept[defaultProfile]
 	start.CRL = d.CRL
-	if d.CRL != nil && !c.authenticates {
+	if d.CRL != nil && start.Trust == nil {
 		notes = append(notes, "the gateway does not use the CRL bundle Certz rotated of "+defaultProfile+": it authenticates no client certificate")
 	}
 	// A certificate or trust bundle that is still the one Certz wrote has
@@ -125,19 +127,28 @@ func (c *certificates) serverConfig() *tls.Config {
 			c.mu.Unlock()
 			cfg := c.base.Clone()
 			cfg.Certificates = []tls.Certificate{*s.cert}
-			if c.authenticates {
-				cfg.ClientCAs = s.trust
-				if len(s.crls) > 0 {
-					// Also for a resumed session.
-					verify := cfg.VerifyConnection
-					cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			if s.trust == nil {
+				return cfg, nil
+			}
+			cfg.ClientCAs = s.trust
+			switch cfg.ClientAuth {
+			case tls.RequireAnyClientCert, tls.RequireAndVerifyClientCert:
+				cfg.ClientAuth = tls.RequireAndVerifyClientCert
+			default:
+				cfg.ClientAuth = tls.VerifyClientCertIfGiven
+			}
+			if len(s.crls) > 0 || c.verifyWithCAs != nil {
+				// Also for a resumed session.
+				baseVerify := cfg.VerifyConnection
+				cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+					for _, verify := range []func(tls.ConnectionState) error{baseVerify, c.verifyWithCAs} {
 						if verify != nil {
 							if err := verify(cs); err != nil {
 								return err
 							}
 						}
-						return s.revoked(cs.VerifiedChains)
 					}
+					return s.revoked(cs.VerifiedChains)
 				}
 			}
 			return cfg, nil
@@ -213,7 +224,7 @@ func (c *certificates) upload(id string, p profile, up *cpb.UploadRequest, key c
 	for _, e := range up.GetEntities() {
 		if c.single {
 			var err error
-			if e, err = serverEntity(e, c.authenticates); err != nil {
+			if e, err = serverEntity(e); err != nil {
 				return p, err
 			}
 			clear(given)
@@ -260,13 +271,8 @@ func (c *certificates) upload(id string, p profile, up *cpb.UploadRequest, key c
 			return p, err
 		}
 	}
-	if id == defaultProfile {
-		switch {
-		case given[kindCert] && c.base == nil:
-			return p, status.Error(codes.FailedPrecondition, "the gateway serves without TLS: it has no certificate to rotate")
-		case (given[kindTrust] || given[kindCRL]) && !c.authenticates:
-			return p, status.Error(codes.FailedPrecondition, "the gateway authenticates no client certificate: its -tls holds no ca.crt")
-		}
+	if id == defaultProfile && c.base == nil && len(given) != 0 {
+		return p, status.Error(codes.FailedPrecondition, "the gateway has no TLS profile to rotate")
 	}
 	return p, nil
 }

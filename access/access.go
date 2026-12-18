@@ -30,9 +30,7 @@ const (
 	FlagCertRole    = "client-cert-role"
 	FlagRequireCert = "require-client-cert"
 
-	FlagListen    = "listen"
-	FlagInsecure  = "insecure"
-	FlagCleartext = "allow-cleartext-credentials"
+	FlagListen = "listen"
 )
 
 // DefaultListen is where a gateway listens unless told otherwise: on the
@@ -42,14 +40,11 @@ const DefaultListen = "127.0.0.1:9339"
 // CredentialsKey is the name of the credentials file in the secrets.
 const CredentialsKey = "credentials"
 
-// Flags are where a gateway listens, whether with TLS, and where it keeps
+// Flags are where a gateway listens and where it keeps
 // what it is given and changes: its TLS, its secrets and its settings, each
 // a directory or an object of its Kubernetes cluster.
 type Flags struct {
-	Listen string
-	// Insecure serves without TLS; Cleartext lets tokens and passwords
-	// cross a network without it.
-	Insecure, Cleartext    bool
+	Listen                 string
 	TLS, Secrets, Settings string
 	// Names are the names the generated certificate holds besides those
 	// of the host.
@@ -64,12 +59,9 @@ type Flags struct {
 // keeps in each, for their help.
 func (f *Flags) Register(fs *flag.FlagSet, secrets, settings string) {
 	fs.StringVar(&f.Listen, FlagListen, DefaultListen, "address to serve gRPC on; without credentials or client CAs a loopback address, given as an address (127.0.0.1 or [::1], not a name)")
-	fs.BoolVar(&f.Insecure, FlagInsecure, false, "serve without TLS, for development")
-	fs.BoolVar(&f.Cleartext, FlagCleartext, false, "with -"+FlagInsecure+" and credentials on an address that is not a loopback address: "+
-		"take tokens and passwords that cross the network in clear text")
-	fs.StringVar(&f.TLS, FlagTLS, "", "the gateway's TLS: "+store.Usage("a directory")+", a Secret and not a ConfigMap. "+
+	fs.StringVar(&f.TLS, FlagTLS, "", "the gateway's TLS (required): "+store.Usage("a directory")+", a Secret and not a ConfigMap. "+
 		"It holds the certificate chain "+store.TLSCertKey+" and its key "+store.TLSKeyKey+", which the gateway generates, self-signed, where they are missing, "+
-		"and the CAs "+store.CAKey+" that verify client certificates, which are taken only where it holds them; gNSI Certz writes what it rotates there")
+		"and optionally the client CAs "+store.CAKey+"; gNSI Certz can install the first CAs and writes what it rotates there")
 	fs.Func(FlagTLSName, "a DNS name or an IP address the certificate the gateway generates holds besides those of its host and -listen; may be repeated",
 		func(s string) error {
 			if s == "" {

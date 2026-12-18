@@ -81,6 +81,9 @@ func LoadTLS(ctx context.Context, loc store.TLS, o TLSOptions) (gnsi.TLS, error)
 	cfg := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2"}}
 	t.Config = cfg
 	if caPEM == nil {
+		if o.RequireCert {
+			t.VerifyWithCAs = requireClientCert
+		}
 		return t, nil
 	}
 	cfg.ClientCAs = x509.NewCertPool()
@@ -90,14 +93,16 @@ func LoadTLS(ctx context.Context, loc store.TLS, o TLSOptions) (gnsi.TLS, error)
 	t.ClientCAs = caPEM
 	cfg.ClientAuth = tls.VerifyClientCertIfGiven
 	if o.RequireCert {
-		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return ErrNoClientCert
-			}
-			return nil
-		}
+		cfg.VerifyConnection = requireClientCert
 	}
 	return t, nil
+}
+
+func requireClientCert(cs tls.ConnectionState) error {
+	if len(cs.PeerCertificates) == 0 {
+		return ErrNoClientCert
+	}
+	return nil
 }
 
 // names are the names a generated certificate holds: those given first,
