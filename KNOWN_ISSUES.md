@@ -7,3 +7,4 @@
 - Gateway Credentialz rotates existing password accounts; the gateway has no SSH host keys, authorized keys or principals. Target backends decide which SSH credentials they support.
 - A Kubernetes store patches a key without a resourceVersion precondition: two gateways that share one ConfigMap or Secret can overwrite each other's value of the same key. Run one replica per object.
 - Certz writes a certificate and its key in two files one after the other when -tls names a directory; a crash between the renames leaves a pair that does not match, which the next start refuses. A Secret holding both changes in one patch.
+- Certz saves client CAs in the TLS location and CRLs with the profiles in the secrets. A failure between those writes can leave new CAs with old CRLs on restart.

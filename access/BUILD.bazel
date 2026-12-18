@@ -18,11 +18,19 @@ go_library(
 
 go_test(
     name = "access_test",
-    srcs = ["access_test.go"],
+    srcs = [
+        "access_test.go",
+        "certz_test.go",
+    ],
     deps = [
         ":access",
         "//auth",
+        "//gnmitest",
         "//gnsi",
         "//store",
+        "@com_github_openconfig_gnsi//certz",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
     ],
 )

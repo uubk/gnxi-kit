@@ -131,7 +131,7 @@ func TestClientCertificates(t *testing.T) {
 	if _, err := load(t, dir, access.TLSOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	ca, client := authority(t)
+	ca, client, _ := authority(t)
 	if err := os.WriteFile(filepath.Join(dir, store.CAKey), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -162,11 +162,11 @@ func TestClientCertificates(t *testing.T) {
 }
 
 // authority is a CA and a client certificate it issued.
-func authority(t *testing.T) (*x509.Certificate, tls.Certificate) {
+func authority(t *testing.T) (*x509.Certificate, tls.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
 	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "CA"}, NotBefore: time.Now().Add(-time.Hour),
-		NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+		NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &caKey.PublicKey, caKey)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func authority(t *testing.T) (*x509.Certificate, tls.Certificate) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ca, tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+	return ca, tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, caKey
 }
 
 // The credentials are read from the secrets, and missing credentials are
@@ -202,7 +202,7 @@ func TestSecrets(t *testing.T) {
 // The flags and what the places hold leave no caller in without
 // authentication off the host.
 func TestLoad(t *testing.T) {
-	ca, _ := authority(t)
+	ca, _, _ := authority(t)
 	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw})
 	const token, cert = "token a admin t\n", "cert c read-only\n"
 	for _, c := range []struct {
@@ -211,7 +211,6 @@ func TestLoad(t *testing.T) {
 		ca          bool
 		credentials string
 		listen      string
-		insecure    bool
 		err         string
 	}{
 		{name: "tokens", credentials: token, listen: ":9339"},
@@ -220,17 +219,15 @@ func TestLoad(t *testing.T) {
 		{name: "both required", ca: true, credentials: token + cert, flags: access.Flags{RequireCert: true}, listen: ":9339"},
 		{name: "loopback alone", listen: "127.0.0.1:9339"},
 		{name: "nobody", listen: ":9339", err: "without authentication"},
-		{name: "insecure nobody", insecure: true, listen: "[::]:9339", err: "without authentication"},
+		{name: "bootstrap cert lines", credentials: token + cert, listen: ":9339"},
+		{name: "bootstrap role", credentials: token, flags: access.Flags{CertRole: auth.ReadOnly}, listen: ":9339"},
+		{name: "rotated CA with token", ca: true, credentials: token, listen: ":9339"},
+		{name: "required before CA", credentials: token, flags: access.Flags{RequireCert: true}, listen: ":9339", err: "-require-client-cert is for"},
 		{name: "cert lines without CA", credentials: cert, listen: ":9339", err: "cert lines"},
-		{name: "role without CA", credentials: token, flags: access.Flags{CertRole: auth.ReadOnly}, listen: ":9339", err: "-client-cert-role needs"},
-		{name: "CA without role", ca: true, credentials: token, listen: ":9339", err: "no certificate has a role"},
+		{name: "role without CA", flags: access.Flags{CertRole: auth.ReadOnly}, listen: ":9339", err: "-client-cert-role needs"},
+		{name: "CA without role", ca: true, listen: ":9339", err: "no certificate has a role"},
 		{name: "required without credentials", ca: true, flags: access.Flags{CertRole: auth.ReadOnly, RequireCert: true}, listen: ":9339", err: "-require-client-cert is for"},
 		{name: "empty credentials", credentials: "# none\n", listen: "127.0.0.1:1", err: "hold no line"},
-		{name: "tokens in clear text on the host", credentials: token, insecure: true, listen: "127.0.0.1:9339"},
-		{name: "tokens in clear text", credentials: token, insecure: true, listen: ":9339", err: "in clear text"},
-		{name: "tokens in clear text allowed", credentials: token, insecure: true, flags: access.Flags{Cleartext: true}, listen: ":9339"},
-		{name: "clear text without credentials", insecure: true, flags: access.Flags{Cleartext: true}, listen: "127.0.0.1:9339", err: "is for credentials"},
-		{name: "clear text with TLS", credentials: token, flags: access.Flags{Cleartext: true}, listen: ":9339", err: "is for -insecure"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tlsDir, secrets := t.TempDir(), t.TempDir()
@@ -245,15 +242,15 @@ func TestLoad(t *testing.T) {
 				}
 			}
 			f := c.flags
-			f.Secrets, f.Listen, f.Insecure = secrets, c.listen, c.insecure
-			if !c.insecure {
-				f.TLS = tlsDir
-			}
+			f.Secrets, f.Listen, f.TLS = secrets, c.listen, tlsDir
 			p, err := f.Open()
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = f.Load(t.Context(), p, slog.New(slog.DiscardHandler), time.Now)
+			a, err := f.Load(t.Context(), p, slog.New(slog.DiscardHandler), time.Now)
+			if err == nil && (a.TLS.Config == nil || a.Certificates() != (c.ca || c.credentials != "")) {
+				t.Error("missing TLS or wrong certificate gate")
+			}
 			if c.err == "" && err != nil || c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)) {
 				t.Errorf("Load = %v; want %q", err, c.err)
 			}
