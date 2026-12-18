@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	cpb "github.com/openconfig/gnsi/certz"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/store"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

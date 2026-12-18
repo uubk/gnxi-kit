@@ -13,9 +13,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/gnmitest"
-	"github.com/uubk/gnxi-kit/internal/modeltest"
-	"github.com/uubk/gnxi-kit/testkit"
+	"github.com/uubk/gnxi-kit/v2/gnmitest"
+	"github.com/uubk/gnxi-kit/v2/internal/modeltest"
+	"github.com/uubk/gnxi-kit/v2/testkit"
 )
 
 const subConfig = `{"demo":{"interfaces":{"ethernet":[{"name":"eth0","mtu":"1500","description":"up"},{"name":"eth1"}]},"system":{"host-name":"r1"}}}`

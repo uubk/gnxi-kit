@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // JSON renders the value of n as gNMI carries it: an object for a container

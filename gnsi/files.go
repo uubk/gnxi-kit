@@ -3,7 +3,7 @@ package gnsi
 import (
 	"context"
 
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // files keeps what the services are given in a store, one JSON value each.

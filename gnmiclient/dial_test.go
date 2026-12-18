@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/uubk/gnxi-kit/testkit"
+	"github.com/uubk/gnxi-kit/v2/testkit"
 )
 
 // proxy forwards TCP connections to a backend, until it is told to drop

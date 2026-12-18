@@ -19,7 +19,7 @@ go_library(
         "telemetry_stream.go",
         "transaction.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/gnmi",
+    importpath = "github.com/uubk/gnxi-kit/v2/gnmi",
     visibility = ["//visibility:public"],
     deps = [
         "//auth",

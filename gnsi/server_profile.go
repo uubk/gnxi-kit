@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // ServerProfile serves only system_default_profile. Each accepted upload

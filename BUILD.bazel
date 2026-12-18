@@ -1,4 +1,4 @@
 load("@gazelle//:def.bzl", "gazelle")
 
-# gazelle:prefix github.com/uubk/gnxi-kit
+# gazelle:prefix github.com/uubk/gnxi-kit/v2
 gazelle(name = "gazelle")

@@ -6,7 +6,7 @@ go_library(
         "dial.go",
         "subscriber.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/gnmiclient",
+    importpath = "github.com/uubk/gnxi-kit/v2/gnmiclient",
     visibility = ["//visibility:public"],
     deps = [
         "@com_github_openconfig_gnmi//proto/gnmi",

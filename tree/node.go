@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // Node is one node of a configuration. Nodes are never changed once built.

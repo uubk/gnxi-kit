@@ -1,7 +1,7 @@
 // Package modeltest supplies schemas for protocol and tree tests.
 package modeltest
 
-import "github.com/uubk/gnxi-kit/schema"
+import "github.com/uubk/gnxi-kit/v2/schema"
 
 // State returns a new module of read-only data, demo-oper.
 func State() *schema.Schema {

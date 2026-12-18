@@ -8,8 +8,8 @@ import (
 	"sync"
 
 	cr "github.com/openconfig/gnsi/credentialz"
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/internal/rpcscope"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/internal/rpcscope"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

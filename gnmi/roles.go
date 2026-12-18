@@ -3,7 +3,7 @@ package gnmi
 import (
 	gpb "github.com/openconfig/gnmi/proto/gnmi"
 
-	"github.com/uubk/gnxi-kit/auth"
+	"github.com/uubk/gnxi-kit/v2/auth"
 )
 
 // Roles states the role each method of the gNMI service needs.

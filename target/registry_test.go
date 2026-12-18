@@ -2,7 +2,7 @@ package target
 
 import (
 	"context"
-	"github.com/uubk/gnxi-kit/auth"
+	"github.com/uubk/gnxi-kit/v2/auth"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"

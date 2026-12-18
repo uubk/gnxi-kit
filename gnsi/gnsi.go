@@ -19,8 +19,8 @@ import (
 	cr "github.com/openconfig/gnsi/credentialz"
 	"google.golang.org/grpc"
 
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // Options configure a Server.

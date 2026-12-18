@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // FromNative binds already canonical data from a native reader without a

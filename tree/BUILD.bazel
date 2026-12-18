@@ -13,7 +13,7 @@ go_library(
         "reference.go",
         "value.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/tree",
+    importpath = "github.com/uubk/gnxi-kit/v2/tree",
     visibility = ["//visibility:public"],
     deps = [
         "//orderedjson",

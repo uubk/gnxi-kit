@@ -8,7 +8,7 @@ go_library(
         "store.go",
         "tls.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/store",
+    importpath = "github.com/uubk/gnxi-kit/v2/store",
     visibility = ["//visibility:public"],
 )
 

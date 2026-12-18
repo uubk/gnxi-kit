@@ -6,7 +6,7 @@ go_library(
         "config.go",
         "schematest.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/internal/modeltest",
+    importpath = "github.com/uubk/gnxi-kit/v2/internal/modeltest",
     visibility = ["//:__subpackages__"],
     deps = ["//schema"],
 )

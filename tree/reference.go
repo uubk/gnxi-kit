@@ -1,6 +1,6 @@
 package tree
 
-import "github.com/uubk/gnxi-kit/schema"
+import "github.com/uubk/gnxi-kit/v2/schema"
 
 // Validate checks leafrefs after a batch of edits, when all entries exist.
 func (n *Node) Validate() error {

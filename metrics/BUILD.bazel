@@ -8,7 +8,7 @@ go_library(
         "serve.go",
         "targets.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/metrics",
+    importpath = "github.com/uubk/gnxi-kit/v2/metrics",
     visibility = ["//visibility:public"],
     deps = [
         "//auth",

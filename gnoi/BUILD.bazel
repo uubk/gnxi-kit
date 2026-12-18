@@ -6,7 +6,7 @@ go_library(
         "package.go",
         "server.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/gnoi",
+    importpath = "github.com/uubk/gnxi-kit/v2/gnoi",
     visibility = ["//visibility:public"],
     deps = [
         "//auth",

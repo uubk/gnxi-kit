@@ -9,7 +9,7 @@ import (
 
 	gpb "github.com/openconfig/gnmi/proto/gnmi"
 	acpb "github.com/openconfig/gnsi/acctz"
-	"github.com/uubk/gnxi-kit/auth"
+	"github.com/uubk/gnxi-kit/v2/auth"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

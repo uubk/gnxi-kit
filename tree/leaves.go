@@ -3,7 +3,7 @@ package tree
 import (
 	"slices"
 
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // Leaf is one leaf with its value.

@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library")
 go_library(
     name = "rpcguard",
     srcs = ["recovery.go"],
-    importpath = "github.com/uubk/gnxi-kit/rpcguard",
+    importpath = "github.com/uubk/gnxi-kit/v2/rpcguard",
     visibility = ["//visibility:public"],
     deps = [
         "@org_golang_google_grpc//:grpc",
