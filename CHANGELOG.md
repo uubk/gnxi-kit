@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1](https://github.com/uubk/gnxi-kit/compare/v2.0.0...v2.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* use the /v2 module path ([555efff](https://github.com/uubk/gnxi-kit/commit/555efff66989f9a0cfec50434aab84f4e06d7c97))
+* use the /v2 module path ([13015a6](https://github.com/uubk/gnxi-kit/commit/13015a60987cd6b8d4031afea5f52a424ccdb576))
+
 ## [2.0.0](https://github.com/uubk/gnxi-kit/compare/v1.1.0...v2.0.0) (2026-12-18)
 
 
