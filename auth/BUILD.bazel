@@ -9,7 +9,7 @@ go_library(
         "reach.go",
         "store.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/auth",
+    importpath = "github.com/uubk/gnxi-kit/v2/auth",
     visibility = ["//visibility:public"],
     deps = [
         "//store",

@@ -8,7 +8,7 @@ go_library(
         "types.go",
         "yang.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/schema",
+    importpath = "github.com/uubk/gnxi-kit/v2/schema",
     visibility = ["//visibility:public"],
 )
 

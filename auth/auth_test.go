@@ -24,8 +24,8 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/store"
-	"github.com/uubk/gnxi-kit/testkit"
+	"github.com/uubk/gnxi-kit/v2/store"
+	"github.com/uubk/gnxi-kit/v2/testkit"
 )
 
 // Secrets of the tests; none may appear in an error or a log.

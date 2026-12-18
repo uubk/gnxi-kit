@@ -15,8 +15,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // Names of the flags of Flags.

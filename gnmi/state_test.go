@@ -10,10 +10,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/gnmitest"
-	"github.com/uubk/gnxi-kit/internal/modeltest"
-	"github.com/uubk/gnxi-kit/schema"
-	data "github.com/uubk/gnxi-kit/tree"
+	"github.com/uubk/gnxi-kit/v2/gnmitest"
+	"github.com/uubk/gnxi-kit/v2/internal/modeltest"
+	"github.com/uubk/gnxi-kit/v2/schema"
+	data "github.com/uubk/gnxi-kit/v2/tree"
 )
 
 // operModule is a small state module demo-<name>-oper with the top container

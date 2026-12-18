@@ -8,7 +8,7 @@ go_library(
         "source.go",
         "target.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/gnmitest",
+    importpath = "github.com/uubk/gnxi-kit/v2/gnmitest",
     visibility = ["//visibility:public"],
     deps = [
         "//schema",

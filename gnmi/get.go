@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	data "github.com/uubk/gnxi-kit/tree"
+	data "github.com/uubk/gnxi-kit/v2/tree"
 )
 
 // Get answers each path with one notification that holds the whole value at

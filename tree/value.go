@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/uubk/gnxi-kit/orderedjson"
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/orderedjson"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // ErrBadValue is returned for a value of the wrong shape or type, with a

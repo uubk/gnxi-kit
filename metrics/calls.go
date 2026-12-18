@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/auth"
+	"github.com/uubk/gnxi-kit/v2/auth"
 )
 
 // GatewayLabel is the target label of the gateway itself, and of a name it

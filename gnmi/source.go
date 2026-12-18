@@ -3,7 +3,7 @@ package gnmi
 import (
 	"context"
 
-	data "github.com/uubk/gnxi-kit/tree"
+	data "github.com/uubk/gnxi-kit/v2/tree"
 )
 
 // Source holds the data of a model.

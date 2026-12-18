@@ -2,9 +2,9 @@ package gnmi_test
 
 import (
 	pb "github.com/openconfig/gnmi/proto/gnmi"
-	"github.com/uubk/gnxi-kit/gnmi"
-	"github.com/uubk/gnxi-kit/gnmitest"
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/gnmi"
+	"github.com/uubk/gnxi-kit/v2/gnmitest"
+	"github.com/uubk/gnxi-kit/v2/schema"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"log/slog"

@@ -7,8 +7,8 @@ import (
 	hp "github.com/openconfig/gnoi/healthz"
 	op "github.com/openconfig/gnoi/os"
 	sp "github.com/openconfig/gnoi/system"
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/internal/rpcscope"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/internal/rpcscope"
 	"google.golang.org/grpc"
 )
 

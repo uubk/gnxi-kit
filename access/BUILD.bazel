@@ -7,7 +7,7 @@ go_library(
         "load.go",
         "tls.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/access",
+    importpath = "github.com/uubk/gnxi-kit/v2/access",
     visibility = ["//visibility:public"],
     deps = [
         "//auth",

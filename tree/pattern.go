@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 )
 
 // MaxPatternElems is the longest wildcard path. Bit i of a cursor marks

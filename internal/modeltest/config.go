@@ -1,6 +1,6 @@
 package modeltest
 
-import "github.com/uubk/gnxi-kit/schema"
+import "github.com/uubk/gnxi-kit/v2/schema"
 
 var ConfigModule = (&schema.Schema{Module: "demo", Organization: "Example", Revision: "2026-01-02", Root: &schema.Node{Name: "demo", Children: []*schema.Node{
 	{Name: "interfaces", Children: []*schema.Node{ports("dummy"), ports("ethernet")}},

@@ -2,7 +2,7 @@
 package schematest
 
 import (
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 	"os"
 	"os/exec"
 	"path/filepath"

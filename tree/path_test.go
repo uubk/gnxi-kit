@@ -1,6 +1,6 @@
 package tree
 
-import "github.com/uubk/gnxi-kit/internal/modeltest"
+import "github.com/uubk/gnxi-kit/v2/internal/modeltest"
 
 import (
 	"errors"

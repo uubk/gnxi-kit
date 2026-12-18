@@ -5,7 +5,7 @@ import (
 	"time"
 
 	gpb "github.com/openconfig/gnmi/proto/gnmi"
-	data "github.com/uubk/gnxi-kit/tree"
+	data "github.com/uubk/gnxi-kit/v2/tree"
 	"google.golang.org/protobuf/proto"
 )
 

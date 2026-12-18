@@ -6,7 +6,7 @@ go_library(
         "message.go",
         "stream.go",
     ],
-    importpath = "github.com/uubk/gnxi-kit/syslog",
+    importpath = "github.com/uubk/gnxi-kit/v2/syslog",
     visibility = ["//visibility:public"],
 )
 

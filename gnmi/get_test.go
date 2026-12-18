@@ -11,9 +11,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/gnmi"
-	"github.com/uubk/gnxi-kit/gnmitest"
-	"github.com/uubk/gnxi-kit/internal/modeltest"
+	"github.com/uubk/gnxi-kit/v2/gnmi"
+	"github.com/uubk/gnxi-kit/v2/gnmitest"
+	"github.com/uubk/gnxi-kit/v2/internal/modeltest"
 )
 
 const config = `{"demo":{"interfaces":{"ethernet":[{"name":"eth0","address":["dhcp","10.0.0.1/24"],"mtu":"1500","disable":[null],"description":"up"},{"name":"eth1"}]},"system":{"host-name":"r1"}}}`

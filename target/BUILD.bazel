@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "target",
     srcs = ["registry.go"],
-    importpath = "github.com/uubk/gnxi-kit/target",
+    importpath = "github.com/uubk/gnxi-kit/v2/target",
     visibility = ["//visibility:public"],
     deps = [
         "//auth",

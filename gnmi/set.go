@@ -10,8 +10,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/uubk/gnxi-kit/schema"
-	data "github.com/uubk/gnxi-kit/tree"
+	"github.com/uubk/gnxi-kit/v2/schema"
+	data "github.com/uubk/gnxi-kit/v2/tree"
 )
 
 // setOp is one operation of a SetRequest, checked against the schema.

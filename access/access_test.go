@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uubk/gnxi-kit/access"
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/gnsi"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/access"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/gnsi"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 func load(t *testing.T, dir string, o access.TLSOptions) (gnsi.TLS, error) {

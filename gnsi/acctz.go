@@ -18,7 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/uubk/gnxi-kit/auth"
+	"github.com/uubk/gnxi-kit/v2/auth"
 )
 
 const (

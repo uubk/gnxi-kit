@@ -2,8 +2,8 @@ package schema_test
 
 import (
 	"bytes"
-	"github.com/uubk/gnxi-kit/schema"
-	"github.com/uubk/gnxi-kit/schematest"
+	"github.com/uubk/gnxi-kit/v2/schema"
+	"github.com/uubk/gnxi-kit/v2/schematest"
 	"strings"
 	"testing"
 )

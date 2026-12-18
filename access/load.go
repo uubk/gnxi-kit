@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/uubk/gnxi-kit/auth"
-	"github.com/uubk/gnxi-kit/gnsi"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/auth"
+	"github.com/uubk/gnxi-kit/v2/gnsi"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // Access is what lets callers in: the server's TLS and

@@ -21,8 +21,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/uubk/gnxi-kit/gnsi"
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/gnsi"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // generatedFor is how long a generated certificate is valid.

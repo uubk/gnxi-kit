@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/uubk/gnxi-kit/internal/modeltest"
+	"github.com/uubk/gnxi-kit/v2/internal/modeltest"
 )
 
 var stateRoot = modeltest.State().Root

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/uubk/gnxi-kit/store"
+	"github.com/uubk/gnxi-kit/v2/store"
 )
 
 // A file named by a link is written where the link points, and the link

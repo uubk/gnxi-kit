@@ -1,7 +1,7 @@
 package tree
 
 import (
-	"github.com/uubk/gnxi-kit/schema"
+	"github.com/uubk/gnxi-kit/v2/schema"
 	"testing"
 )
 

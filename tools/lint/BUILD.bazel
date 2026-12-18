@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_binary", "go_library")
 go_library(
     name = "lint_lib",
     srcs = ["main.go"],
-    importpath = "github.com/uubk/gnxi-kit/tools/lint",
+    importpath = "github.com/uubk/gnxi-kit/v2/tools/lint",
     visibility = ["//visibility:private"],
     deps = ["//tools/lint/internal/golangci"],
 )

@@ -9,7 +9,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/uubk/gnxi-kit/tools/lint/internal/golangci"
+	"github.com/uubk/gnxi-kit/v2/tools/lint/internal/golangci"
 )
 
 func main() {
