@@ -64,6 +64,10 @@ type Replies struct {
 	// the switch prints for a command it does not run, and Unknown whether
 	// such a line is that of a command it does not know.
 	Error, Unknown func(line string) bool
+	// Reprint, when set, reports whether a line, without the blanks
+	// around it, is one the switch prints before the line of an error: the
+	// command again, or a mark under what it refuses.
+	Reprint func(command, line string) bool
 }
 
 // Ask runs a show command and returns what it prints. An answer whose first
@@ -73,27 +77,27 @@ func (r Replies) Ask(ctx context.Context, q Shower, command string) (string, err
 	if err != nil {
 		return "", err
 	}
-	if l, ok := r.refused(text); ok {
+	if l, ok := r.refused(command, text); ok {
 		return "", &Refusal{Command: command, Text: l, Unknown: r.Unknown(l)}
 	}
 	return text, nil
 }
 
-// refused is the first line of text that is not blank, where it is an
-// error.
-func (r Replies) refused(text string) (string, bool) {
+// refused is the first line of what command printed that is neither blank
+// nor a Reprint, where it is an error.
+func (r Replies) refused(command, text string) (string, bool) {
 	for _, l := range strings.Split(text, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
+		if l = strings.TrimSpace(l); l != "" && (r.Reprint == nil || !r.Reprint(command, l)) {
 			return l, r.Error(l)
 		}
 	}
 	return "", false
 }
 
-// unknown reports whether text is the answer to a command the switch does
-// not know.
-func (r Replies) unknown(text string) bool {
-	l, refused := r.refused(text)
+// unknown reports whether text is the answer to command where the switch
+// does not know it.
+func (r Replies) unknown(command, text string) bool {
+	l, refused := r.refused(command, text)
 	return refused && r.Unknown(l)
 }
 

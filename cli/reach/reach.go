@@ -116,10 +116,10 @@ func (f *Flags) Register(fs *flag.FlagSet, switchUsage string) {
 	fs.StringVar(&f.Target.KnownHosts, "known-hosts", "", "known_hosts file that holds the host key of the switch")
 	fs.StringVar(&f.Target.HostKey, "host-key", "", "the host key of the switch, as a line of authorized_keys (\"ssh-ed25519 AAAA...\")")
 	fs.StringVar(&f.EnablePassword, "enable-"+flagPassword, "", "the secret that holds the enable password, if the switch asks for one")
-	fs.Var(&f.KeyExchanges, "ssh-kex", "SSH key exchanges offered to the switch, comma-separated; empty offers the defaults")
+	fs.Var(&f.KeyExchanges, "ssh-kex", "SSH key exchanges offered to the switch, comma-separated; empty offers those of the kind of switch")
 	fs.Var(&f.Ciphers, "ssh-ciphers", "SSH ciphers offered to the switch, comma-separated")
 	fs.Var(&f.MACs, "ssh-macs", "SSH MACs offered to the switch, comma-separated")
-	fs.Var(&f.HostKeyAlgorithms, "ssh-host-key-algorithms", "SSH host key algorithms accepted from the switch, comma-separated")
+	fs.Var(&f.HostKeyAlgorithms, "ssh-host-key-algorithms", "SSH host key algorithms accepted from the switch, comma-separated; empty accepts those of the kind of switch")
 	fs.DurationVar(&f.CommandTimeout, flagTimeout, defaultTimeout, "how long one CLI command may take")
 }
 
@@ -216,8 +216,15 @@ func (f *Flags) Resolve(ctx context.Context, dialect *session.Dialect) (session.
 	if opts.EnablePassword, err = f.enable(ctx); err != nil {
 		return session.SSH{}, session.Options{}, err
 	}
-	return session.SSH{Addr: addr, User: h.User, Auth: session.PasswordAuth(password), HostKey: check,
-		KeyExchanges: f.KeyExchanges, Ciphers: f.Ciphers, MACs: f.MACs, HostKeyAlgorithms: f.HostKeyAlgorithms}, opts, nil
+	target := session.SSH{Addr: addr, User: h.User, Auth: session.PasswordAuth(password), HostKey: check,
+		KeyExchanges: f.KeyExchanges, Ciphers: f.Ciphers, MACs: f.MACs, HostKeyAlgorithms: f.HostKeyAlgorithms}
+	if len(target.KeyExchanges) == 0 {
+		target.KeyExchanges = dialect.KeyExchanges
+	}
+	if len(target.HostKeyAlgorithms) == 0 {
+		target.HostKeyAlgorithms = dialect.HostKeyAlgorithms
+	}
+	return target, opts, nil
 }
 
 // Open reads the secrets and host keys the flags name and returns how to

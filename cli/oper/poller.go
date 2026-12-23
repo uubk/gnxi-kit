@@ -83,7 +83,7 @@ func (p *Poller) Show(ctx context.Context, command string) (string, error) {
 		delete(p.unknown, command)
 	}
 	text, err := p.q.Show(ctx, command)
-	if err == nil && p.replies.unknown(text) {
+	if err == nil && p.replies.unknown(command, text) {
 		p.unknown[command] = unknownCommand{answer: text, at: p.now()}
 	}
 	return text, err
