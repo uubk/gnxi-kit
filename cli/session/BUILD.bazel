@@ -9,6 +9,7 @@ go_library(
         "dialect.go",
         "echo.go",
         "logged.go",
+        "planned.go",
         "prompt.go",
         "questions.go",
         "quiet.go",
@@ -27,6 +28,7 @@ go_library(
     importpath = "github.com/uubk/gnxi-kit/v2/cli/session",
     visibility = ["//visibility:public"],
     deps = [
+        "//cli/plan",
         "@org_golang_x_crypto//ssh",
     ] + select({
         "@rules_go//go/platform:android": [
