@@ -43,6 +43,10 @@ type Node struct {
 	Exit string
 	// Indent is how much deeper the lines of the block are printed.
 	Indent int
+	// Own, on the root, are the starts of the lines outside every block
+	// that open a block the switch keeps for itself, as its certificates:
+	// what it prints of one is no configuration.
+	Own []string
 	// Default is the value of a KBool the switch does not print.
 	Default bool
 	// PerLine prints a leaf-list as one line per value.
@@ -259,7 +263,12 @@ type Option func(*Node)
 
 func Exit(line string) Option { return func(n *Node) { n.Exit = line } }
 func Indent(by int) Option    { return func(n *Node) { n.Indent = by } }
-func PerLine() Option         { return func(n *Node) { n.PerLine = true } }
+
+// Owns names blocks the switch keeps for itself by the starts of the lines
+// that open them (Node.Own).
+func Owns(starts ...string) Option { return func(n *Node) { n.Own = starts } }
+
+func PerLine() Option { return func(n *Node) { n.PerLine = true } }
 func Ranged(r Ranges) Option {
 	return func(n *Node) { n.Ranges = r }
 }

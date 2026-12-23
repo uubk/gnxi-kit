@@ -8,6 +8,8 @@ import (
 	spb "github.com/openconfig/gnoi/system"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/uubk/gnxi-kit/v2/cli/session"
 )
 
 const (
@@ -35,6 +37,8 @@ func run(ctx context.Context, t *Target, p Probe) (string, error) {
 		return "", status.Errorf(codes.DeadlineExceeded, "the switch did not finish the probe within %v", p.Timeout)
 	case ctx.Err() != nil:
 		return "", status.FromContextError(ctx.Err()).Err()
+	case errors.Is(err, session.ErrRejected):
+		return "", status.Errorf(codes.InvalidArgument, "the switch refuses the probe: %v", err)
 	case err != nil:
 		if _, ok := status.FromError(err); ok {
 			return "", err

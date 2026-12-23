@@ -54,8 +54,12 @@ type ClientKey struct {
 	// Account is whose key it is; empty on a switch that takes one list of
 	// keys for every account.
 	Account string
+	// Key is the key; nil for one the switch holds as Hash alone.
 	Key     ssh.PublicKey
 	Comment string
+	// Hash is what a switch that keeps no key prints of one it holds, as
+	// its Keys read it and take it back.
+	Hash string
 }
 
 // Keys are the SSH keys of one kind of switch. Their errors carry a gRPC
@@ -68,7 +72,8 @@ type Keys interface {
 	// Shared tells that the switch takes one list of client keys for
 	// every account.
 	Shared() bool
-	// MaxClientKeys is how many client keys the switch holds.
+	// MaxClientKeys is how many client keys the switch holds: for each
+	// account, where it does not take one list for all.
 	MaxClientKeys() int
 	// ClientKeys reads the client keys of the switch, and SetClientKeys
 	// makes keys those it holds, in place of all it held.
@@ -291,8 +296,18 @@ func clientKeys(ctx context.Context, t *Target, req *crpb.AuthorizedKeysRequest)
 			}
 		}
 	}
-	if most := t.Keys.MaxClientKeys(); len(keys) > most {
-		return nil, status.Errorf(codes.InvalidArgument, "%d client keys; the switch holds %d", len(keys), most)
+	most, held := t.Keys.MaxClientKeys(), map[string]int{}
+	for _, k := range keys {
+		held[k.Account]++
+	}
+	for _, account := range slices.Sorted(maps.Keys(held)) {
+		switch n := held[account]; {
+		case n <= most:
+		case account == "":
+			return nil, status.Errorf(codes.InvalidArgument, "%d client keys; the switch holds %d", n, most)
+		default:
+			return nil, status.Errorf(codes.InvalidArgument, "%d client keys of %s; the switch holds %d for an account", n, account, most)
+		}
 	}
 	return keys, nil
 }

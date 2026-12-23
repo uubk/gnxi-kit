@@ -76,9 +76,11 @@ func promptMode(suffix string) (Mode, bool) {
 	return Mode(inner), true
 }
 
-// isConfig reports whether m is config mode or one of its sub-modes.
+// isConfig reports whether m is config mode or one of its sub-modes: every
+// mode a prompt shows between parentheses. IOS 15.2(7)E names some without
+// "config", as "conf-ssh-pubkey".
 func isConfig(m Mode) bool {
-	return m == ModeConfig || strings.HasPrefix(string(m), string(ModeConfig)+"-")
+	return m != "" && m != ModeUser && m != ModePrivileged
 }
 
 // lastLine is the text after the last line break, without trailing blanks.

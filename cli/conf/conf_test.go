@@ -202,6 +202,26 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// A block the switch keeps for itself is no configuration: its lines are
+// neither read nor told as lines without a command.
+func TestParseSkipsOwnBlocks(t *testing.T) {
+	root, err := Compile(Container("test", "", Owns("crypto pki "),
+		Leaf("hostname", "hostname {}", String),
+		Container("crypto", "", Leaf("key", "crypto key {}", String))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "hostname sw\n!\ncrypto pki certificate chain TP-self-signed-1\n certificate self-signed 01\n  30820229 30820192\n  \tquit\n" +
+		"crypto pki trustpoint TP-self-signed-1\n enrollment selfsigned\ncrypto key k1\nunknown line\n its block\nend\n"
+	tree, unparsed := Parse(root, text)
+	if want := (Tree{"hostname": "sw", "crypto": Tree{"key": "k1"}}); !reflect.DeepEqual(tree, want) {
+		t.Errorf("tree = %v; want %v", tree, want)
+	}
+	if len(unparsed) != 2 || unparsed[0].Text != "unknown line" || unparsed[1].Text != " its block" {
+		t.Errorf("unparsed = %+v; want the unknown line and its block", unparsed)
+	}
+}
+
 func TestParseKeepsUnknownLinesApart(t *testing.T) {
 	cases := []struct {
 		name, text string

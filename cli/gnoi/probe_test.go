@@ -3,11 +3,14 @@ package gnoi
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/uubk/gnxi-kit/v2/cli/session"
 )
 
 // A probe the switch does not finish in its time is DeadlineExceeded; one
@@ -23,6 +26,17 @@ func TestRunTimeout(t *testing.T) {
 	cancel()
 	if _, err := run(ctx, timedOut, Probe{Command: "ping 10.1.2.3", Timeout: time.Second}); status.Code(err) != codes.Canceled {
 		t.Errorf("a probe whose client went away: %v; want Canceled", err)
+	}
+}
+
+// A probe the switch refuses is InvalidArgument, with what the switch said.
+func TestRunRefused(t *testing.T) {
+	refused := &Target{Probe: func(context.Context, string, time.Duration) (string, error) {
+		return "", fmt.Errorf("%q: %w: %s", "ping x", session.ErrRejected, "% Unrecognized host or address, or protocol not running.")
+	}}
+	_, err := run(t.Context(), refused, Probe{Command: "ping x", Timeout: time.Second})
+	if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "% Unrecognized host") {
+		t.Errorf("a probe the switch refuses: %v; want InvalidArgument with its words", err)
 	}
 }
 

@@ -73,7 +73,8 @@ func (p *parser) bodyLine(line string, after []string) {
 }
 
 // Parse reads configuration text as the switch prints it, up to its "end"
-// line. Lines without a command in the grammar are returned, not dropped.
+// line. Lines without a command in the grammar are returned, not dropped,
+// but for those of a block the switch keeps for itself (Node.Own).
 func Parse(root *Node, text string) (Tree, []Unparsed) {
 	tree := Tree{}
 	p := &parser{stack: []mode{{node: root, tree: tree}}}
@@ -81,6 +82,9 @@ func Parse(root *Node, text string) (Tree, []Unparsed) {
 	// unknown tells that the last line outside every block had no command:
 	// the indented lines after it are those of a block the grammar lacks.
 	unknown := false
+	// own tells that the last line outside every block opened a block the
+	// switch keeps for itself.
+	own := false
 	lines := strings.Split(text, "\n")
 	for i, raw := range lines {
 		raw = strings.TrimRight(raw, "\r")
@@ -95,11 +99,18 @@ func Parse(root *Node, text string) (Tree, []Unparsed) {
 		}
 		// The switch prints the separator between sections only.
 		if line == separatorLine {
-			p.stack, unknown = p.stack[:1], false
+			p.stack, unknown, own = p.stack[:1], false, false
 			continue
 		}
 		if line == endLine && indent == 0 {
 			break
+		}
+		if indent == 0 {
+			own = slices.ContainsFunc(root.Own, func(start string) bool { return strings.HasPrefix(line, start) })
+		}
+		if own {
+			p.stack, unknown = p.stack[:1], false
+			continue
 		}
 		if unknown && indent > 0 {
 			unparsed = append(unparsed, Unparsed{Line: i + 1, Mode: p.top().node.path(), Text: raw})

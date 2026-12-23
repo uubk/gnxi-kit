@@ -105,6 +105,14 @@ func (s *Session) Exec(ctx context.Context, command string) (string, error) {
 	return s.exec(ctx, command, nil)
 }
 
+// ExecWithin is Exec bounded by timeout in place of Options.Timeout, for a
+// command that works for long, as one that hashes a file.
+func (s *Session) ExecWithin(ctx context.Context, command string, timeout time.Duration) (string, error) {
+	defer func(t time.Duration) { s.opts.Timeout = t }(s.opts.Timeout)
+	s.opts.Timeout = timeout
+	return s.Exec(ctx, command)
+}
+
 // RunningConfig returns the running configuration from its first line
 // after the header to its last line. The session waits for the prompt
 // after the last line of a configuration, and the blank line the switch
