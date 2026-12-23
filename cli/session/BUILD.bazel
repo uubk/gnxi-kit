@@ -1,0 +1,56 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "session",
+    srcs = [
+        "commands.go",
+        "console.go",
+        "continued.go",
+        "dialect.go",
+        "echo.go",
+        "logged.go",
+        "prompt.go",
+        "questions.go",
+        "quiet.go",
+        "rename.go",
+        "scp.go",
+        "serial.go",
+        "serial_darwin.go",
+        "serial_linux.go",
+        "serial_other.go",
+        "serial_unix.go",
+        "session.go",
+        "show.go",
+        "ssh.go",
+        "text.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/session",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@org_golang_x_crypto//ssh",
+    ] + select({
+        "@rules_go//go/platform:android": [
+            "@org_golang_x_sys//unix",
+        ],
+        "@rules_go//go/platform:darwin": [
+            "@org_golang_x_sys//unix",
+        ],
+        "@rules_go//go/platform:ios": [
+            "@org_golang_x_sys//unix",
+        ],
+        "@rules_go//go/platform:linux": [
+            "@org_golang_x_sys//unix",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+go_test(
+    name = "session_test",
+    srcs = [
+        "dialect_test.go",
+        "logged_test.go",
+        "prompt_test.go",
+    ],
+    embed = [":session"],
+)
