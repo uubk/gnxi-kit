@@ -31,6 +31,7 @@ go_library(
 go_test(
     name = "conf_test",
     srcs = [
+        "comma_test.go",
         "conf_test.go",
         "config_test.go",
         "diff_test.go",
@@ -39,6 +40,7 @@ go_test(
         "forms_test.go",
         "image_test.go",
         "leaves_test.go",
+        "marked_test.go",
         "options_test.go",
         "path_test.go",
         "print_test.go",

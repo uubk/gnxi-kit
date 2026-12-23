@@ -47,8 +47,23 @@ type Node struct {
 	Default bool
 	// PerLine prints a leaf-list as one line per value.
 	PerLine bool
-	// Ranges prints a leaf-list on one line as runs of neighbours.
+	// Ranges prints a leaf-list on one line as runs of neighbours. With
+	// Overwrite the line states the whole list, which its removal, Remove,
+	// takes away; without, a line adds the values it names and the removal
+	// takes those it names.
 	Ranges Ranges
+	// More is the line that goes on with a leaf-list of Ranges where the
+	// switch prints no line longer than Width, blanks before it counted: a
+	// template like Cmd.
+	More  string
+	Width int
+	// Runs prints the entries of a list that hold nothing but their key
+	// together, neighbours as ranges: "vlan 60-61", "vlan 63,65". An entry
+	// with content prints by itself and ends the line before it.
+	Runs Ranges
+	// Unset is the line the switch prints where the node holds nothing, as
+	// "no ip address" in an interface without an address.
+	Unset string
 	// Body marks a leaf whose value is text that may span lines. The
 	// switch prints its line with a delimiter in place of the value, then
 	// the lines of the text, the last one ending with the delimiter; an
@@ -127,8 +142,8 @@ type Node struct {
 	// Clears names children of the block the command stands in; the switch
 	// drops them when the node changes.
 	Clears []string
-	// Prompt is the mode a block shows in the prompt, before the key
-	// values of a list entry.
+	// Prompt is the mode a block shows in the prompt, a template of keys
+	// in braces (Mode).
 	Prompt string
 	// Derived tells the entries of a list the switch keeps by itself, given
 	// the tree that holds the list.
@@ -162,6 +177,9 @@ type Node struct {
 	// Notes is what the command line prints when it succeeds, and
 	// RemoveNotes what the removal prints.
 	Notes, RemoveNotes Note
+	// RemoveAsks marks a removal the switch runs only once a question it
+	// asks is answered.
+	RemoveAsks bool
 	// Repeat is how the switch takes the line of the node typed again where
 	// it holds it already.
 	Repeat Repeat
@@ -186,6 +204,7 @@ type Node struct {
 
 	toks       []tok
 	removeToks []tok
+	moreToks   []tok
 	parent     *Node
 	// reshown tells that the node or one below it is Quoted or masked:
 	// that a client reads it otherwise than a tree holds it.
@@ -244,8 +263,16 @@ func PerLine() Option         { return func(n *Node) { n.PerLine = true } }
 func Ranged(r Ranges) Option {
 	return func(n *Node) { n.Ranges = r }
 }
-func Body() Option   { return func(n *Node) { n.Body = true } }
-func Quoted() Option { return func(n *Node) { n.Quoted = true } }
+
+// Wrapped goes on with the leaf-list on lines of the template more where a
+// line would pass width.
+func Wrapped(width int, more string) Option {
+	return func(n *Node) { n.Width, n.More = width, more }
+}
+func Runs(r Ranges) Option     { return func(n *Node) { n.Runs = r } }
+func Unset(line string) Option { return func(n *Node) { n.Unset = line } }
+func Body() Option             { return func(n *Node) { n.Body = true } }
+func Quoted() Option           { return func(n *Node) { n.Quoted = true } }
 func Secret(mask string) Option {
 	return func(n *Node) { n.Secret, n.Mask = true, mask }
 }
@@ -277,6 +304,7 @@ func OpenNotes(note Note) Option { return func(n *Node) { n.OpenNotes = note } }
 func RemoveNotes(note Note) Option {
 	return func(n *Node) { n.RemoveNotes = note }
 }
+func RemoveAsks() Option { return func(n *Node) { n.RemoveAsks = true } }
 func KeepsWhen(keeps func(held, line Tree) bool) Option {
 	return func(n *Node) { n.Keeps = keeps }
 }
@@ -297,8 +325,8 @@ func RemoveLeaves(when func(block Tree) bool) Option {
 func Clears(children ...string) Option {
 	return func(n *Node) { n.Clears = children }
 }
-func Prompt(prefix string) Option {
-	return func(n *Node) { n.Prompt = prefix }
+func Prompt(mode string) Option {
+	return func(n *Node) { n.Prompt = mode }
 }
 func Derived(is func(parent, entry Tree) bool) Option {
 	return func(n *Node) { n.Derived = is }
@@ -464,8 +492,19 @@ func (n *Node) compile(parent *Node) error {
 	if n.Ordered && (n.Kind != KLeafList || !n.PerLine && !n.Members) {
 		return fmt.Errorf("%s: only a leaf-list printed one line per value, or of members, is ordered", n.path())
 	}
-	if n.Body && (n.Kind != KLeaf || n.Type != Delimited) {
-		return fmt.Errorf("%s: only a leaf of type Delimited has a body", n.path())
+	if n.Body && (n.Kind != KLeaf || !n.Type.delimited()) {
+		return fmt.Errorf("%s: only a leaf of text between delimiters has a body", n.path())
+	}
+	if n.Unset != "" && n.Cmd == "" {
+		return fmt.Errorf("%s: only a node with a line has one for nothing held", n.path())
+	}
+	if n.Runs != nil && (n.Kind != KList || len(n.Keys) != 1 || n.Cmd == "") {
+		return fmt.Errorf("%s: only a list with a line and one key prints runs of entries", n.path())
+	}
+	if n.More != "" {
+		if _, ok := n.Ranges.(Itemized); !ok || n.Kind != KLeafList || n.Width <= 0 {
+			return fmt.Errorf("%s: only a leaf-list of ranges in items goes on on more lines", n.path())
+		}
 	}
 	if n.OpenNotes.Lines != nil && !n.Body {
 		return fmt.Errorf("%s: only a leaf with a body opens a text", n.path())
@@ -520,7 +559,7 @@ func (n *Node) compile(parent *Node) error {
 	for _, t := range []struct {
 		template string
 		toks     *[]tok
-	}{{n.Cmd, &n.toks}, {n.Remove, &n.removeToks}} {
+	}{{n.Cmd, &n.toks}, {n.Remove, &n.removeToks}, {n.More, &n.moreToks}} {
 		toks, err := compileTemplate(t.template)
 		if err != nil {
 			return fmt.Errorf("%s: %w", n.path(), err)
@@ -532,6 +571,12 @@ func (n *Node) compile(parent *Node) error {
 			return err
 		}
 		*t.toks = toks
+	}
+	if n.Runs != nil {
+		last := len(n.toks) - 1
+		if last < 1 || !n.toks[last].ph || n.toks[last].name != n.Keys[0] || slices.ContainsFunc(n.toks[:last], func(t tok) bool { return t.lit == "" }) {
+			return fmt.Errorf("%s: a list that prints runs of entries has a line of words and its key", n.path())
+		}
 	}
 	return nil
 }

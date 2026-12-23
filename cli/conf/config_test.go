@@ -15,7 +15,7 @@ func modelGrammar(t *testing.T) *Node {
 		Leaf("hostname", "hostname {}", String, Overwrites()),
 		Leaf("contact", "contact {}", String),
 		Container("telnet", "", Bool("server", "telnet server", true)),
-		List("vlan", "vlan {id} [name {name}] by port", "id", Overwrites(), Remove("no vlan {id}"), Prompt("config-vlan-"),
+		List("vlan", "vlan {id} [name {name}] by port", "id", Overwrites(), Remove("no vlan {id}"), Prompt("config-vlan-{id}"),
 			Leaf("id", "", VlanID),
 			Leaf("name", "", String),
 			LeafList("tagged", "tagged {*}", Port, Ports("ethe")),

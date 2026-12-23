@@ -112,31 +112,56 @@ func (r *renderer) children(g *Node, tree Tree, indent int) {
 	}
 }
 
-// node writes child c of the container or entry held in tree.
+// node writes child c of the container or entry held in tree, or the line
+// the switch prints where tree holds nothing of it (Unset).
 func (r *renderer) node(c *Node, tree Tree, indent int) {
 	if c.After != "" && r.later != c {
 		return
 	}
+	before := len(r.lines)
+	r.held(c, tree, indent)
+	if len(r.lines) == before && c.Unset != "" {
+		r.emit(indent, []string{c.Unset})
+	}
+}
+
+// held writes what tree holds of its child c.
+func (r *renderer) held(c *Node, tree Tree, indent int) {
 	switch c.Kind {
 	case KContainer:
 		sub, ok := tree[c.Name].(Tree)
-		if !ok {
-			return
-		}
-		if c.Cmd == "" {
+		switch {
+		case c.Cmd == "":
+			// Without the container, the lines of what it lacks (Unset).
 			r.children(c, sub, indent)
-			return
+		case ok:
+			r.block(c, sub, indent)
 		}
-		r.block(c, sub, indent)
 	case KList:
 		entries, _ := tree[c.Name].([]Tree)
+		var run []string
+		flush := func() {
+			if len(run) == 0 {
+				return
+			}
+			if words, ok := c.words(c.toks, Tree{c.Keys[0]: strings.Join(c.Runs.Format(run), " ")}, nil); ok {
+				r.emit(indent, words)
+			}
+			run = nil
+		}
 		for _, e := range entries {
-			if c.Cmd == "" {
+			switch {
+			case c.Runs != nil && c.bare(e):
+				key, _ := e[c.Keys[0]].(string)
+				run = append(run, key)
+			case c.Cmd == "":
 				r.children(c, e, indent)
-			} else {
+			default:
+				flush()
 				r.block(c, e, indent)
 			}
 		}
+		flush()
 	case KLeaf:
 		if c.Body {
 			r.body(c, tree, indent)
@@ -144,7 +169,7 @@ func (r *renderer) node(c *Node, tree Tree, indent int) {
 		}
 		fallthrough
 	default:
-		for _, words := range leafLines(c, tree) {
+		for _, words := range leafLines(c, tree, indent) {
 			r.emit(indent, words)
 		}
 	}
@@ -155,6 +180,15 @@ func (r *renderer) node(c *Node, tree Tree, indent int) {
 func (r *renderer) body(c *Node, tree Tree, indent int) {
 	v, ok := tree[c.Name].(string)
 	if !ok {
+		return
+	}
+	if mark := c.Type.mark; mark != "" {
+		if !strings.Contains(v, "\n") {
+			r.emit(indent, c.header(mark+v+mark))
+			return
+		}
+		r.emit(indent, c.header(mark))
+		r.lines = append(r.lines, markedLines(v, mark)...)
 		return
 	}
 	d, ok := delimiter(v)
@@ -189,9 +223,9 @@ func (r *renderer) block(c *Node, sub Tree, indent int) {
 	}
 }
 
-// leafLines is the command lines of leaf c of tree, none when the switch
-// would print none.
-func leafLines(c *Node, tree Tree) [][]string {
+// leafLines is the command lines of leaf c of tree, printed indent deep,
+// none when the switch would print none.
+func leafLines(c *Node, tree Tree, indent int) [][]string {
 	if c.Cmd == "" {
 		return nil
 	}
@@ -215,6 +249,9 @@ func leafLines(c *Node, tree Tree) [][]string {
 			return line(nil, !v)
 		}
 	case KLeafList:
+		if c.moreToks != nil {
+			return c.wrapped(tree, indent)
+		}
 		if !c.PerLine {
 			return line(tree[c.Name], false)
 		}
@@ -228,6 +265,27 @@ func leafLines(c *Node, tree Tree) [][]string {
 		return line(tree[c.Name], false)
 	}
 	return nil
+}
+
+// wrapped is the lines of leaf-list n of tree, which goes on on lines of
+// More: each holds the items that fit Width, and one at least.
+func (n *Node) wrapped(tree Tree, indent int) [][]string {
+	values, _ := tree[n.Name].([]string)
+	var out [][]string
+	var held []string
+	toks := n.toks
+	for _, item := range n.Ranges.(Itemized).Items(values) {
+		with, _ := n.words(toks, tree, slices.Concat(held, item))
+		if len(held) > 0 && indent+len(strings.Join(with, " ")) > n.Width {
+			words, _ := n.words(toks, tree, held)
+			out, held, toks = append(out, words), nil, n.moreToks
+		}
+		held = append(held, item...)
+	}
+	if words, ok := n.words(toks, tree, held); ok {
+		out = append(out, words)
+	}
+	return out
 }
 
 // words fills toks, a template of n. tree is the block itself for a
@@ -311,7 +369,7 @@ func (n *Node) Command(tree Tree, own any, negate bool) (Command, bool) {
 	// the line ("Invalid input -> one line$"), and answers one without as
 	// the line that opens a text of several lines: a text is typed after
 	// the line that opens it.
-	if v, _ := own.(string); n.Body && !negate && v != "" {
+	if v, _ := own.(string); n.Body && !negate && v != "" && (n.Type.mark == "" || strings.Contains(v, "\n")) {
 		return n.text(v)
 	}
 	var c Command
@@ -356,33 +414,22 @@ func (n *Node) text(v string) (Command, bool) {
 
 // Mode is the mode the prompt shows inside block n with the keys of tree,
 // in the blocks outer, innermost last; empty when the grammar does not name
-// it. A Prompt with braces is a template of keys, of n or else of the
-// innermost of outer that has the key; a "*" in it stays, for a word the
-// grammar does not know. One with neither has the keys of n after it,
-// joined by "-".
+// it. Prompt is a template: a key in braces is that of n, or else of the
+// innermost of outer that has it; a "*" in it stays, for a word the grammar
+// does not know.
 func (n *Node) Mode(tree Tree, outer ...Tree) string {
-	if n.Prompt == "" {
-		return ""
-	}
-	if strings.ContainsAny(n.Prompt, "{*") {
-		return promptRE.ReplaceAllStringFunc(n.Prompt, func(m string) string {
-			name := m[1 : len(m)-1]
-			if v, ok := tree[name].(string); ok {
+	return promptRE.ReplaceAllStringFunc(n.Prompt, func(m string) string {
+		name := m[1 : len(m)-1]
+		if v, ok := tree[name].(string); ok {
+			return v
+		}
+		for _, t := range slices.Backward(outer) {
+			if v, ok := t[name].(string); ok {
 				return v
 			}
-			for _, t := range slices.Backward(outer) {
-				if v, ok := t[name].(string); ok {
-					return v
-				}
-			}
-			return m
-		})
-	}
-	keys := make([]string, len(n.Keys))
-	for i, k := range n.Keys {
-		keys[i], _ = tree[k].(string)
-	}
-	return n.Prompt + strings.Join(keys, "-")
+		}
+		return m
+	})
 }
 
 // promptRE finds a key in a template of Prompt.

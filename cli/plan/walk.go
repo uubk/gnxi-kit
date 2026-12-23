@@ -193,6 +193,10 @@ func (p *planner) removeLeaf(c *conf.Node, m at, want conf.Tree, ctx []frame, re
 		for _, v := range slices.Backward(without(values(have, c.Name), values(want, c.Name))) {
 			negate(v)
 		}
+	case c.Ranges != nil && c.Overwrite:
+		if !wanted {
+			negate(nil)
+		}
 	case c.Ranges != nil, c.Members:
 		if gone := without(values(have, c.Name), values(want, c.Name)); len(gone) > 0 {
 			negate(gone)
@@ -291,6 +295,10 @@ func (p *planner) addLeaf(c *conf.Node, m at, want conf.Tree, ctx []frame, reloa
 	case c.PerLine:
 		for _, v := range without(values(want, c.Name), values(have, c.Name)) {
 			state(v, false)
+		}
+	case c.Ranges != nil && c.Overwrite:
+		if !equal(c, old, w) {
+			state(w, false)
 		}
 	case c.Ranges != nil, c.Members:
 		if added := without(values(want, c.Name), values(have, c.Name)); len(added) > 0 {

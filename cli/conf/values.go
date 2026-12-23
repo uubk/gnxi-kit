@@ -51,6 +51,14 @@ func setValue(h hit) (changed bool, err error) {
 		return old != state, nil
 	case c.Kind == KLeafList && c.PerLine:
 		return setMembers(c, t, []string{own.(string)}, h.neg)
+	case c.Kind == KLeafList && c.Ranges != nil && c.Overwrite:
+		old, _ := t[c.Name].([]string)
+		var now []string
+		if !h.neg {
+			now = c.Ranges.Sort(own.([]string))
+		}
+		setOrDelete(t, c.Name, now, len(now) > 0)
+		return !slices.Equal(old, now), nil
 	case c.Kind == KLeafList && (c.Ranges != nil || c.Members):
 		return setMembers(c, t, own.([]string), h.neg)
 	}

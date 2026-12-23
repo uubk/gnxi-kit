@@ -49,6 +49,24 @@ type Type struct {
 	scalar Scalar
 	// order compares two values and reports whether both are of the type.
 	order func(x, y string) (int, bool)
+	// mark is what the switch prints text between, whatever delimiter it
+	// was typed between (Marked).
+	mark string
+	// same reports whether two values that differ are one secret in two
+	// forms (SameAs).
+	same func(a, b string) bool
+}
+
+// delimited reports whether a value is text typed between two delimiters.
+func (t *Type) delimited() bool { return t != nil && t.lines }
+
+// SameAs is t with same telling whether two values that differ are one
+// secret in two of the forms the switch takes it in: a key and what it is
+// encrypted to, a password and its digest.
+func (t *Type) SameAs(same func(a, b string) bool) *Type {
+	c := *t
+	c.same = same
+	return &c
 }
 
 // Scalar is the kind of scalar a value of a type is, however it is held.
@@ -477,6 +495,36 @@ var (
 			return IP.parse([]string{s})
 		})
 )
+
+// Marked is Delimited for a switch that prints the text between two of
+// mark, whatever delimiter it was typed between, as IOS prints "^C": typed
+// between two delimiters on one line it may hold blanks, and prints on one
+// line; its lines print as they are, the last ending with mark.
+func Marked(mark string) *Type {
+	return &Type{
+		blanks: true,
+		lines:  true,
+		mark:   mark,
+		YANG:   "string;",
+		take:   func(w []string) int { return len(w) },
+		parse: func(w []string) (string, error) {
+			s := strings.Join(w, " ")
+			if inner, ok := strings.CutPrefix(s, mark); ok && len(s) >= 2*len(mark) && strings.HasSuffix(inner, mark) {
+				return textValue(strings.Split(strings.TrimSuffix(inner, mark), "\n")), nil
+			}
+			if len(s) < 2 || s[0] != s[len(s)-1] || s[0] == '"' || strings.IndexByte(s[1:len(s)-1], s[0]) >= 0 {
+				return "", fmt.Errorf("%q is no text between two delimiters", s)
+			}
+			return textValue(strings.Split(s[1:len(s)-1], "\n")), nil
+		},
+		format: func(v string) []string {
+			if d, ok := delimiter(v); ok {
+				return []string{d + v + d}
+			}
+			return []string{v}
+		},
+	}
+}
 
 var hexDigest = regexp.MustCompile(`^[0-9a-fA-F]+$`)
 

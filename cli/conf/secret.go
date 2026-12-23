@@ -57,7 +57,13 @@ func (n *Node) SameSecret(a, b string) bool {
 	if a == b {
 		return true
 	}
-	if !n.Secret || n.Type != Key || a == n.Mask || b == n.Mask {
+	if !n.Secret || a == n.Mask || b == n.Mask {
+		return false
+	}
+	if n.Type.same != nil {
+		return n.Type.same(a, b)
+	}
+	if n.Type != Key {
 		return false
 	}
 	fa, okA := firstForm(n.Type, a)

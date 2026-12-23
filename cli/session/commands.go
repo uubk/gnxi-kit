@@ -61,6 +61,10 @@ type Line struct {
 	// errors name a line that holds one by a label and show its output
 	// with them masked; a stream that keeps secrets is told each.
 	Secrets []string
+	// Asks tells that the switch asks before it runs the line: the
+	// question is answered so that it does. A question of a line without
+	// it is answered so that the line ends, and the line fails.
+	Asks bool
 	// Renames tells that the line changes the host name in the prompt, to
 	// Host, or to a name the switch picks when Host is empty.
 	Renames bool
@@ -134,7 +138,7 @@ func (s *Session) exec(ctx context.Context, command string, done func(text strin
 	if err := s.needPrivileged(); err != nil {
 		return "", fmt.Errorf("%q: %w", command, err)
 	}
-	out, err := s.command(ctx, command, nil, done)
+	out, err := s.command(ctx, command, done)
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +164,7 @@ func (s *Session) Enter(ctx context.Context, command string) (string, error) {
 	if err := s.needPrivileged(); err != nil {
 		return "", fmt.Errorf("%q: %w", command, err)
 	}
-	out, err := s.command(ctx, command, nil, nil)
+	out, err := s.command(ctx, command, nil)
 	if err != nil {
 		return "", err
 	}
@@ -176,7 +180,7 @@ func (s *Session) ExitConfig(ctx context.Context) error {
 	if !isConfig(s.mode) {
 		return fmt.Errorf("%q: %w: %s", s.d.End, ErrMode, s.mode)
 	}
-	out, err := s.command(ctx, s.d.End, nil, nil)
+	out, err := s.command(ctx, s.d.End, nil)
 	if err != nil {
 		return err
 	}
@@ -206,7 +210,7 @@ func (s *Session) Configure(ctx context.Context, lines []Line) ([]Result, error)
 		case len(l.Continuation) > 0:
 			out, err = s.continued(ctx, l)
 		default:
-			out, err = s.command(ctx, l.Text, l.Secrets, nil)
+			out, err = s.asking(ctx, l)
 		}
 		if err != nil {
 			return results, &LineError{Index: i, Line: l.label(), Err: err}

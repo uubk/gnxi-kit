@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "plan",
@@ -10,5 +10,12 @@ go_library(
     ],
     importpath = "github.com/uubk/gnxi-kit/v2/cli/plan",
     visibility = ["//visibility:public"],
+    deps = ["//cli/conf"],
+)
+
+go_test(
+    name = "plan_test",
+    srcs = ["plan_test.go"],
+    embed = [":plan"],
     deps = ["//cli/conf"],
 )

@@ -71,6 +71,9 @@ type Step struct {
 	// Notes match the lines of output, besides warnings, that the line may
 	// print when it succeeds.
 	Notes []*regexp.Regexp
+	// Asks reports that the switch asks before it runs the line, and runs
+	// it once the question is answered.
+	Asks bool
 	// Renames reports that the line changes the host name the prompt shows,
 	// to Host; Host is empty where the switch picks the name (a removal).
 	Renames bool
@@ -233,6 +236,7 @@ func (p *planner) step(s Step) {
 		p.err = fmt.Errorf("%w: line %q leaves a text open", ErrUnreachable, s.Label())
 		return
 	}
+	s.Asks = effect.Removal && effect.Node != nil && effect.Node.RemoveAsks
 	if effect.Node != nil && effect.Node.Host {
 		s.Renames = true
 		s.Host, _ = effect.Value.(string)

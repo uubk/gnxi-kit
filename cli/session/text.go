@@ -85,7 +85,7 @@ func (s *Session) printed(ctx context.Context, command string) (string, error) {
 	if err := s.needPrivileged(); err != nil {
 		return "", fmt.Errorf("%q: %w", command, err)
 	}
-	out, err := s.command(ctx, command, nil, nil)
+	out, err := s.command(ctx, command, nil)
 	if err != nil {
 		return "", err
 	}

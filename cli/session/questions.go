@@ -90,3 +90,35 @@ func (s *Session) answer(ctx context.Context, command, keys string) ([]string, e
 	}
 	return lines, nil
 }
+
+// asking types config line l and returns its output without the questions
+// the switch asks before it runs it. A line that Asks has each answered so
+// that it goes on; any other, and a question about a configuration that is
+// not saved, so that the line ends, which fails it.
+func (s *Session) asking(ctx context.Context, l Line) ([]string, error) {
+	lines, err := s.send(ctx, l.Text, true, l.Secrets, s.promptedOrAsked)
+	if err != nil {
+		return nil, err
+	}
+	for asked := 0; !s.prompted(strings.Join(lines, "\n")); asked++ {
+		q, _ := s.d.question(strings.Join(lines, "\n"))
+		question := mask(strings.TrimSpace(strings.Join(lines, " ")), l.Secrets)
+		proceed := l.Asks && !q.Unsaved && asked < maxQuestions
+		keys := q.Abort
+		if proceed {
+			keys = q.Proceed
+		}
+		if lines, err = s.answer(ctx, l.label(), keys); err != nil {
+			return nil, err
+		}
+		if proceed {
+			continue
+		}
+		if !s.prompted(strings.Join(lines, "\n")) {
+			return nil, s.fail(fmt.Errorf("%q: no prompt after a question answered so that the line ends", l.label()))
+		}
+		s.reply(lines)
+		return nil, fmt.Errorf("%w: the switch asks %q, which was answered so that the line ends", ErrRejected, question)
+	}
+	return s.reply(lines), nil
+}

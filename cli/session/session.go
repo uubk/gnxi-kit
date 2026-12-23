@@ -193,7 +193,7 @@ func (s *Session) login(ctx context.Context) error {
 		}
 	}
 	if challenge && s.mode == ModePrivileged {
-		if _, err := s.command(ctx, s.d.Exit, nil, nil); err != nil {
+		if _, err := s.command(ctx, s.d.Exit, nil); err != nil {
 			return err
 		}
 		if s.mode != ModeUser {
@@ -287,10 +287,10 @@ func passwordPrompt(line string) bool {
 	return strings.HasSuffix(strings.ToLower(line), "password:")
 }
 
-// command types line, which holds secrets, and returns the output between
+// command types line and returns the output between
 // echo and prompt.
-func (s *Session) command(ctx context.Context, line string, secrets []string, done func(text string) bool) ([]string, error) {
-	lines, err := s.send(ctx, line, true, secrets, done)
+func (s *Session) command(ctx context.Context, line string, done func(text string) bool) ([]string, error) {
+	lines, err := s.send(ctx, line, true, nil, done)
 	if err != nil {
 		return nil, err
 	}

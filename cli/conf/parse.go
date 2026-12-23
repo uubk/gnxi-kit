@@ -56,7 +56,7 @@ type body struct {
 func (p *parser) bodyLine(line string, after []string) {
 	b := p.body
 	last, closed := strings.CutSuffix(line, b.delim)
-	if line == b.delim {
+	if line == b.delim && b.node.Type.mark == "" {
 		next := ""
 		for _, a := range after {
 			if next = strings.TrimSpace(a); next != "" {
@@ -78,6 +78,9 @@ func Parse(root *Node, text string) (Tree, []Unparsed) {
 	tree := Tree{}
 	p := &parser{stack: []mode{{node: root, tree: tree}}}
 	var unparsed []Unparsed
+	// unknown tells that the last line outside every block had no command:
+	// the indented lines after it are those of a block the grammar lacks.
+	unknown := false
 	lines := strings.Split(text, "\n")
 	for i, raw := range lines {
 		raw = strings.TrimRight(raw, "\r")
@@ -92,14 +95,22 @@ func Parse(root *Node, text string) (Tree, []Unparsed) {
 		}
 		// The switch prints the separator between sections only.
 		if line == separatorLine {
-			p.stack = p.stack[:1]
+			p.stack, unknown = p.stack[:1], false
 			continue
 		}
 		if line == endLine && indent == 0 {
 			break
 		}
-		if !p.line(strings.Fields(line), line, indent) {
+		if unknown && indent > 0 {
 			unparsed = append(unparsed, Unparsed{Line: i + 1, Mode: p.top().node.path(), Text: raw})
+			continue
+		}
+		known := p.line(strings.Fields(line), line, indent)
+		if !known {
+			unparsed = append(unparsed, Unparsed{Line: i + 1, Mode: p.top().node.path(), Text: raw})
+		}
+		if indent == 0 {
+			unknown = !known
 		}
 	}
 	return tree, unparsed
@@ -171,6 +182,9 @@ func holdsHeadless(n *Node) bool {
 // g and is called only on a match, so that no empty containers appear.
 func (p *parser) try(g *Node, tree func() Tree, words []string, indent int) bool {
 	for _, c := range g.Children {
+		if c.Unset != "" && p.raw == c.Unset {
+			return true
+		}
 		switch {
 		case c.Cmd == "" && c.Kind == KContainer:
 			sub := func() Tree { return subtree(tree(), c.Name) }
@@ -195,7 +209,25 @@ func (p *parser) try(g *Node, tree func() Tree, words []string, indent int) bool
 			}
 			fallthrough
 		default:
+			if keys, ok := c.run(words); ok {
+				for _, k := range keys {
+					entry(tree(), c, map[string]any{c.Keys[0]: k})
+				}
+				return true
+			}
 			vals, neg, ok := matchNode(c, words, p.raw)
+			if !ok && c.moreToks != nil {
+				if more, went := c.bind(c.moreToks, words, p.raw); went {
+					t := tree()
+					old, _ := t[c.Name].([]string)
+					t[c.Name] = append(old, more[""].([]string)...)
+					return true
+				}
+			}
+			if first, opens := c.opensWith(p.raw); !ok && opens {
+				p.body = &body{node: c, tree: tree(), delim: c.Type.mark, lines: []string{first}}
+				return true
+			}
 			if !ok {
 				continue
 			}
@@ -259,6 +291,10 @@ func (n *Node) bind(toks []tok, words []string, raw string) (map[string]any, boo
 		if w == 0 {
 			return 0, false
 		}
+		if leaf.Kind == KLeafList && leaf.Ranges != nil {
+			_, err := leaf.Ranges.Parse(words[:w])
+			return w, err == nil
+		}
 		_, err := leaf.Type.parse(words[:w])
 		return w, err == nil
 	}
@@ -294,11 +330,11 @@ func parseBound(leaf *Node, b bound) (any, error) {
 	if leaf.Kind == KFlag {
 		return true, nil
 	}
+	if leaf.Ranges != nil && leaf.Kind == KLeafList {
+		return leaf.Ranges.Parse(b.words)
+	}
 	if !b.rest {
 		return leaf.Type.parse(b.words)
-	}
-	if leaf.Ranges != nil {
-		return leaf.Ranges.Parse(b.words)
 	}
 	out := make([]string, 0, len(b.words))
 	for _, w := range b.words {
@@ -362,4 +398,20 @@ func entry(t Tree, list *Node, vals map[string]any) Tree {
 	}
 	t[list.Name] = append(entries, e)
 	return e
+}
+
+// run reads words as the line of a list that prints runs of entries
+// (Runs), naming more than one: their keys.
+func (n *Node) run(words []string) ([]string, bool) {
+	if n.Runs == nil || len(words) != len(n.toks) {
+		return nil, false
+	}
+	last := len(words) - 1
+	for i, t := range n.toks[:last] {
+		if words[i] != t.lit {
+			return nil, false
+		}
+	}
+	keys, err := n.Runs.Parse(words[last:])
+	return keys, err == nil && len(keys) > 1
 }

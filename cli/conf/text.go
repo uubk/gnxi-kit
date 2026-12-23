@@ -33,6 +33,25 @@ func textLines(v, d string) []string {
 	return lines
 }
 
+// markedLines are the lines a leaf of a Marked type prints for v after its
+// line with the mark: each as it is, the last ending with the mark.
+func markedLines(v, mark string) []string {
+	lines := strings.Split(v, "\n")
+	lines[len(lines)-1] += mark
+	return lines
+}
+
+// opensWith reports whether line is the line of n, a leaf of a Marked
+// type, with the mark and the first line of a text that goes on below it.
+func (n *Node) opensWith(line string) (first string, ok bool) {
+	if !n.Body || n.Type.mark == "" {
+		return "", false
+	}
+	header := strings.Join(n.header(n.Type.mark), " ")
+	first, ok = strings.CutPrefix(line, header)
+	return first, ok && first != "" && !strings.HasSuffix(first, n.Type.mark)
+}
+
 // openText is a text of several lines being typed for a leaf with a Body.
 type openText struct {
 	hit   hit
@@ -50,7 +69,7 @@ func (n *Node) opens(words []string) (string, bool) {
 		return "", false
 	}
 	d := words[len(words)-1]
-	return d, opener(d) && slices.Equal(words, n.header(d))
+	return d, (opener(d) || d == n.Type.mark) && slices.Equal(words, n.header(d))
 }
 
 // opensOnOneLine reports whether words are the line of n with a text
@@ -58,7 +77,7 @@ func (n *Node) opens(words []string) (string, bool) {
 // a text of several lines, with the request for the text, and the
 // delimiter: the text on the line is taken to be dropped.
 func (n *Node) opensOnOneLine(words []string) (string, bool) {
-	if !n.Body || len(words) == 0 {
+	if !n.Body || len(words) == 0 || n.Type.mark != "" {
 		return "", false
 	}
 	w := words[len(words)-1]

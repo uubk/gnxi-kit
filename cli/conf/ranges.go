@@ -157,3 +157,112 @@ func (r KeywordRanges) Format(values []string) []string {
 	}
 	return out
 }
+
+// Itemized is Ranges whose line can go on on another (Wrapped).
+type Itemized interface {
+	Ranges
+	// Items is values in order, those of each single value or range apart.
+	Items(values []string) [][]string
+}
+
+// CommaRanges prints numbers from Min to Max as one word of single values
+// and ranges: "20,30,50-52". Neighbours print as a range from Run of them
+// on, from two where it is not set.
+type CommaRanges struct{ Min, Max, Run int }
+
+const (
+	commaSep  = ","
+	commaDash = "-"
+)
+
+func (r CommaRanges) number(s string) (int, error) {
+	v, err := strconv.Atoi(s)
+	if err != nil || s[0] < '0' || s[0] > '9' || v < r.Min || v > r.Max {
+		return 0, fmt.Errorf("%q is not a number from %d to %d", s, r.Min, r.Max)
+	}
+	return v, nil
+}
+
+func (r CommaRanges) Parse(words []string) ([]string, error) {
+	if len(words) != 1 {
+		return nil, fmt.Errorf("range list: %d words, want one", len(words))
+	}
+	var out []string
+	for _, item := range strings.Split(words[0], commaSep) {
+		lo, hi, ranged := strings.Cut(item, commaDash)
+		first, err := r.number(lo)
+		if err != nil {
+			return nil, err
+		}
+		last := first
+		if ranged {
+			if last, err = r.number(hi); err != nil {
+				return nil, err
+			}
+			if last < first {
+				return nil, fmt.Errorf("range list: bad range %s", item)
+			}
+		}
+		for n := first; n <= last; n++ {
+			out = append(out, strconv.Itoa(n))
+		}
+	}
+	return out, nil
+}
+
+// sorted is the values that read, in order, each once.
+func (r CommaRanges) sorted(values []string) []int {
+	out := make([]int, 0, len(values))
+	for _, v := range values {
+		if n, err := r.number(v); err == nil {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func (r CommaRanges) Sort(values []string) []string {
+	sorted := r.sorted(values)
+	out := make([]string, len(sorted))
+	for i, n := range sorted {
+		out[i] = strconv.Itoa(n)
+	}
+	return out
+}
+
+func (r CommaRanges) Items(values []string) [][]string {
+	sorted := r.sorted(values)
+	var out [][]string
+	for i := 0; i < len(sorted); {
+		j := i
+		for j+1 < len(sorted) && sorted[j+1] == sorted[j]+1 {
+			j++
+		}
+		if j-i+1 < max(r.Run, 2) {
+			j = i
+		}
+		item := make([]string, 0, j-i+1)
+		for _, n := range sorted[i : j+1] {
+			item = append(item, strconv.Itoa(n))
+		}
+		out = append(out, item)
+		i = j + 1
+	}
+	return out
+}
+
+func (r CommaRanges) Format(values []string) []string {
+	items := r.Items(values)
+	if len(items) == 0 {
+		return nil
+	}
+	words := make([]string, len(items))
+	for i, item := range items {
+		words[i] = item[0]
+		if len(item) > 1 {
+			words[i] += commaDash + item[len(item)-1]
+		}
+	}
+	return []string{strings.Join(words, commaSep)}
+}
