@@ -11,6 +11,7 @@ import (
 	"github.com/uubk/gnxi-kit/v2/cli/gnsi"
 	"github.com/uubk/gnxi-kit/v2/cli/oper"
 	"github.com/uubk/gnxi-kit/v2/cli/session"
+	"github.com/uubk/gnxi-kit/v2/metrics"
 )
 
 // Kind is a kind of switch a gateway serves, and what the gateway for it is
@@ -26,6 +27,9 @@ type Kind struct {
 	Prefix string
 	// Organization is that of the modules.
 	Organization string
+	// Build is the version and the commit of the gateway, as a stamped
+	// build sets them in its own package; the metrics tell of it.
+	Build metrics.Build
 	// Grammar is the grammar of the configuration, Module the YANG module
 	// it is served as, and Dialect the CLI of the switch.
 	Grammar func() *conf.Node

@@ -13,6 +13,7 @@ go_library(
     deps = [
         "//auth",
         "//cli/device",
+        "//cli/session",
         "//gnoi",
         "@com_github_openconfig_gnoi//os",
         "@com_github_openconfig_gnoi//system",
@@ -29,6 +30,7 @@ go_test(
     srcs = ["probe_test.go"],
     embed = [":gnoi"],
     deps = [
+        "//cli/session",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",
     ],

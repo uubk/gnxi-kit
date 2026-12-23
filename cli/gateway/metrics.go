@@ -69,7 +69,7 @@ type instruments struct {
 func newInstruments(k *Kind) *instruments {
 	r := &metrics.Registry{}
 	m := &instruments{reg: r}
-	m.calls = metrics.NewCalls(r, k.metrics(), metrics.Build{Version: stampedVersion, Revision: stampedRevision}, m.served)
+	m.calls = metrics.NewCalls(r, k.metrics(), k.Build, m.served)
 	m.targetMetrics = metrics.NewTargets(r, k.metrics(), m.status)
 	r.GaugeFunc(k.metric("subscriptions"), "Open subscriptions, by mode.", []string{labelTarget, "mode"}, func(emit metrics.Emit) {
 		for _, t := range m.all() {
@@ -316,7 +316,3 @@ func (m *instruments) status() []metrics.Status {
 	}
 	return out
 }
-
-// stampedVersion and stampedRevision are what a stamped Bazel build sets
-// through x_defs, from bazel/workspace_status.sh.
-var stampedVersion, stampedRevision string

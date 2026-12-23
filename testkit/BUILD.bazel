@@ -2,7 +2,15 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "testkit",
-    srcs = ["testkit.go"],
+    srcs = [
+        "pki.go",
+        "testkit.go",
+    ],
     importpath = "github.com/uubk/gnxi-kit/v2/testkit",
     visibility = ["//visibility:public"],
+    deps = [
+        "//store",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//credentials",
+    ],
 )

@@ -24,6 +24,7 @@ go_library(
         "show.go",
         "ssh.go",
         "text.go",
+        "timed.go",
     ],
     importpath = "github.com/uubk/gnxi-kit/v2/cli/session",
     visibility = ["//visibility:public"],

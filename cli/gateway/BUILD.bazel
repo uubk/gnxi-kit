@@ -8,6 +8,7 @@ go_library(
         "flags.go",
         "fleet.go",
         "gateway.go",
+        "generate.go",
         "hostkeys.go",
         "kind.go",
         "metrics.go",
@@ -55,6 +56,7 @@ go_test(
     name = "gateway_test",
     srcs = [
         "flags_test.go",
+        "generate_test.go",
         "kind_test.go",
         "scrape_test.go",
         "senders_test.go",

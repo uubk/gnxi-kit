@@ -41,7 +41,7 @@ var testKind = &Kind{
 	Organization: "example",
 	Grammar:      func() *conf.Node { return testGrammar },
 	Module: func() conf.Module {
-		return conf.Module{Name: "test-config", Namespace: "urn:example:test-config", Prefix: "tc"}
+		return conf.Module{Name: "test-config", Namespace: "urn:example:test-config", Prefix: "tc", Revision: "2026-01-01"}
 	},
 	Dialect: func() *session.Dialect {
 		none := func(string) bool { return false }

@@ -11,6 +11,7 @@ go_library(
         "save.go",
         "state.go",
         "stats.go",
+        "timed.go",
         "turn.go",
     ],
     embedsrcs = ["state.yang"],
