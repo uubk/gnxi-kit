@@ -1,0 +1,38 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gnsi",
+    srcs = [
+        "credentialz.go",
+        "gnsi.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/gnsi",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//cli/conf",
+        "//cli/device",
+        "//gnsi",
+        "@com_github_openconfig_gnsi//acctz",
+        "@com_github_openconfig_gnsi//authz",
+        "@com_github_openconfig_gnsi//certz",
+        "@com_github_openconfig_gnsi//credentialz",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+        "@org_golang_x_crypto//ssh",
+    ],
+)
+
+go_test(
+    name = "gnsi_test",
+    srcs = ["gnsi_test.go"],
+    embed = [":gnsi"],
+    deps = [
+        "@com_github_openconfig_gnsi//acctz",
+        "@com_github_openconfig_gnsi//authz",
+        "@com_github_openconfig_gnsi//certz",
+        "@com_github_openconfig_gnsi//credentialz",
+        "@org_golang_google_grpc//:grpc",
+    ],
+)
