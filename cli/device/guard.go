@@ -13,7 +13,10 @@ import (
 // switch counts in minutes.
 const guardSlack = time.Minute
 
-var errGuardPending = errors.New("a reload may be pending, which write memory would defeat")
+var (
+	errGuardPending = errors.New("a reload may be pending, which write memory would defeat")
+	errTimedPending = errors.New("the switch's own rollback may be pending, which leaves what write memory saves")
+)
 
 // errGuardNotShown is a guard reload the switch took but does not show,
 // errReloadLeft one it shows after its cancel.
@@ -177,13 +180,14 @@ func (s *Switch) settle(ctx context.Context) string {
 	return "; the guard reload is cancelled"
 }
 
-// keep leaves the guard of a change pending and says so.
+// keep leaves the guard of a change, and the switch's own rollback of it,
+// pending and says so.
 func (s *Switch) keep() string {
 	if s.opts.Guard == 0 {
-		return ""
+		return s.keepTimed()
 	}
 	s.leaveGuard()
-	return "; " + s.GuardState()
+	return s.keepTimed() + "; " + s.GuardState()
 }
 
 // savedDiffers reports whether the saved configuration is known to differ

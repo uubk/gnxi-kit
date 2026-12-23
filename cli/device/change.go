@@ -54,6 +54,11 @@ func (s *Switch) Change(ctx context.Context, edit func(conf.Tree) (conf.Tree, er
 	snap, err := s.change(ctx, started, edit)
 	s.report(started, typed, err)
 	if err != nil {
+		if s.tally.began {
+			s.LogOf(ctx).Error("the change failed", "error", err)
+		} else {
+			s.LogOf(ctx).Warn("the change is refused", "error", err)
+		}
 		return nil, err
 	}
 	turn := &heldTurn{s: s}
@@ -93,6 +98,10 @@ func (s *Switch) change(ctx context.Context, started time.Time, edit func(conf.T
 		}
 		asked = true
 	}
+	if s.own.pending() {
+		return nil, status.Error(codes.FailedPrecondition, "no change before the switch's own rollback of the last change has run"+s.keepTimed())
+	}
+	s.own = timed{}
 	before, err := s.Reread(ctx)
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "cannot read the configuration of the switch: %v", err)
@@ -120,7 +129,6 @@ func (s *Switch) change(ctx context.Context, started time.Time, edit func(conf.T
 	}
 	p, err := plan.New(s.root, before.Tree, desired)
 	if err != nil {
-		s.LogOf(ctx).Info("change refused: no plan", "error", err)
 		return nil, status.Errorf(codes.FailedPrecondition, "no plan: %v", err)
 	}
 	if len(p.Steps) == 0 {
@@ -170,7 +178,7 @@ func (s *Switch) apply(ctx context.Context, started time.Time, before, desired c
 	// From here on the cache is withdrawn if the switch cannot be read.
 	s.markStale()
 	s.tally.began = true
-	applied, err := s.configure(ctx, p)
+	applied, err := s.configure(ctx, p, true)
 	if commit != nil {
 		s.Drop()
 		defer func() {
@@ -201,11 +209,19 @@ func (s *Switch) apply(ctx context.Context, started time.Time, before, desired c
 		fault = fmt.Sprintf("the switch took all %d lines but differs from the desired configuration at %s", len(p.Steps), diffs)
 	}
 	if fault != "" {
+		now, reverted := s.revert(ctx, after.Tree)
 		if commit != nil {
-			// Readback masks the old passwords, so CLI rollback cannot restore them.
-			return nil, status.Errorf(codes.Internal, "%s; switch passwords were not kept%s", fault, s.keep())
+			// Readback masks the old passwords, so only the switch's own
+			// rollback restores them.
+			if reverted != "" && len(plan.Verify(s.root, before, now)) == 0 {
+				s.tally.rollback = RollbackRestored
+				return nil, status.Errorf(codes.Aborted, "%s; switch passwords were not kept; %sthe switch holds the configuration from before the change%s",
+					fault, reverted, s.settle(ctx))
+			}
+			return nil, status.Errorf(codes.Internal, "%s; %sswitch passwords were not kept%s", fault, reverted, s.keep())
 		}
-		state, back := s.rollback(ctx, before, after.Tree, secrets(p, applied))
+		state, back := s.rollback(ctx, before, now, secrets(p, applied))
+		state = reverted + state
 		if back {
 			state += s.clearOpened(ctx, before, p, applied)
 		}
@@ -218,6 +234,9 @@ func (s *Switch) apply(ctx context.Context, started time.Time, before, desired c
 	}
 	if p.Reload {
 		s.LogOf(ctx).Warn("the change takes effect after write memory and a reload; the state tree lists what waits for it")
+	}
+	if err := s.confirm(ctx); err != nil {
+		return nil, status.Errorf(codes.Internal, "the switch holds the change, but its own rollback cannot be ended: %v%s", err, s.keep())
 	}
 	if s.opts.Guard > 0 {
 		if err := s.disarm(ctx); err != nil {
@@ -244,8 +263,11 @@ func (s *Switch) apply(ctx context.Context, started time.Time, before, desired c
 // save saves held with write memory, never while a guard reload may be
 // pending.
 func (s *Switch) save(ctx context.Context, held conf.Tree) error {
-	if s.guarded(time.Now()) {
+	switch {
+	case s.guarded(time.Now()):
 		return errGuardPending
+	case s.own.pending():
+		return errTimedPending
 	}
 	return s.WriteMemory(ctx, held)
 }
@@ -309,14 +331,15 @@ func (s *Switch) TypeLines(ctx context.Context, sess *session.Session, lines []s
 	return results, err
 }
 
-// configure types the plan in config mode and returns how many lines the
-// switch took. It leaves the session in privileged EXEC or closes it.
-func (s *Switch) configure(ctx context.Context, p plan.Plan) (int, error) {
+// configure types the plan in config mode, as enterConfig enters it, and
+// returns how many lines the switch took. It leaves the session in
+// privileged EXEC or closes it.
+func (s *Switch) configure(ctx context.Context, p plan.Plan, change bool) (int, error) {
 	sess, err := s.Session(ctx)
 	if err != nil {
 		return 0, err
 	}
-	if err := sess.EnterConfig(ctx); err != nil {
+	if err := s.enterConfig(ctx, sess, change); err != nil {
 		s.Drop()
 		return 0, err
 	}
@@ -374,7 +397,7 @@ func (s *Switch) rollback(ctx context.Context, before, now conf.Tree, secret boo
 			err, plan.Verify(s.root, before, now)), false
 	}
 	s.LogOf(ctx).Warn("taking a failed change back", "lines", len(p.Steps))
-	applied, err := s.configure(ctx, p)
+	applied, err := s.configure(ctx, p, false)
 	after, rerr := s.Reread(ctx)
 	if rerr != nil {
 		s.wake()

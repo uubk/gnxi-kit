@@ -17,7 +17,7 @@ import (
 // Save saves the running configuration with "write memory". It is refused
 // (FailedPrecondition) while a reload is scheduled that undoes a change by
 // booting the saved configuration: the guard of a Set, or one others
-// scheduled. Before a reboot a client asked for it is what makes the reboot
+// scheduled, and while the switch's own rollback of a change may be pending. Before a reboot a client asked for it is what makes the reboot
 // keep the changes.
 func (s *Switch) Save(ctx context.Context) error {
 	if s.holdsTurn(ctx) {
@@ -38,6 +38,9 @@ func (s *Switch) Save(ctx context.Context) error {
 	}
 	if st := s.GuardStatus(); st != GuardNone && st != guardRequested {
 		return status.Errorf(codes.FailedPrecondition, "nothing is saved: %s, and saving would make it keep what it is there to undo", s.GuardState())
+	}
+	if s.own.pending() {
+		return status.Errorf(codes.FailedPrecondition, "nothing is saved: %v%s", errTimedPending, s.keepTimed())
 	}
 	snap, err := s.Reread(ctx)
 	if err != nil {

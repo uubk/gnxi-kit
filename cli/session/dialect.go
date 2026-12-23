@@ -53,9 +53,41 @@ type Dialect struct {
 	// Interrupt is the key that ends a probe.
 	Interrupt string
 
+	// Timed is the rollback the switch runs by itself; nil where its CLI
+	// has none.
+	Timed *Timed
+
+	// KeyExchanges and HostKeyAlgorithms are the SSH algorithms offered to
+	// a switch whose target names none; empty for the defaults of
+	// x/crypto.
+	KeyExchanges, HostKeyAlgorithms []string
+
 	// Console is the dialect of a serial console; nil where the session
 	// takes none.
 	Console *ConsoleDialect
+}
+
+// Timed is a rollback the switch runs by itself: it keeps the configuration
+// it holds when config mode is entered and returns to it, unless what was
+// typed since is confirmed in time.
+type Timed struct {
+	// Configure enters config mode under a rollback that runs after
+	// minutes, Confirm ends it and Revert runs it at once.
+	Configure       func(minutes int) string
+	Confirm, Revert string
+	// Max is the longest time Configure takes.
+	Max time.Duration
+	// Kept reads from what Configure prints where the switch keeps the
+	// configuration it returns to, and Restore is the command that returns
+	// to what is kept there.
+	Kept    func(output string) string
+	Restore func(kept string) string
+	// None reports whether output tells that no rollback is pending, as
+	// Confirm and Revert print it then.
+	None func(output string) bool
+	// Failed reports whether what Revert or Restore printed tells that the
+	// switch is not back where it was.
+	Failed func(output string) bool
 }
 
 // Question is a question the CLI asks in place of a prompt.
@@ -108,6 +140,9 @@ func (d *Dialect) check(console bool) error {
 		return errors.New("dialect: a command is missing")
 	case d.ErrorLine == nil || d.WarningLine == nil || d.ConfigHeader == nil:
 		return errors.New("dialect: the kinds of lines are missing")
+	case d.Timed != nil && (d.Timed.Configure == nil || d.Timed.Confirm == "" || d.Timed.Revert == "" || d.Timed.Kept == nil ||
+		d.Timed.Restore == nil || d.Timed.None == nil || d.Timed.Failed == nil):
+		return errors.New("dialect: a part of the timed rollback is missing")
 	case console && d.Console == nil:
 		return errors.New("dialect: no serial console")
 	}

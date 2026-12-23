@@ -79,6 +79,12 @@ type Options struct {
 	// after Guard (whole minutes, at most the dialect's MaxReload) from its
 	// saved configuration, unless the change cancels it in time.
 	Guard time.Duration
+	// Timed, when set, runs each change under the switch's own rollback,
+	// as the dialect's Timed has it: after Timed (whole minutes, at most
+	// its Max) the switch returns by itself to the configuration from
+	// before a change that was not confirmed, and a change that fails is
+	// first taken back with it.
+	Timed time.Duration
 	// Held, when set, returns desired with each secret that the switch
 	// prints as another text than the one it is set with, and that before
 	// holds, as before holds it. It is called with the turn held.
@@ -132,6 +138,9 @@ type Switch struct {
 	// saved configuration was last the running one; owned with turn.
 	unsavedTold bool
 	tally       tally
+	// own is the switch's own rollback of the last change; owned with
+	// turn.
+	own timed
 
 	// up tells that a session is open; connects counts the sessions
 	// opened, typed the lines typed in them, readFailures the failed reads
