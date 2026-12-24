@@ -1,0 +1,39 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "device",
+    srcs = [
+        "change.go",
+        "device.go",
+        "guard.go",
+        "inspect.go",
+        "reboot.go",
+        "save.go",
+        "state.go",
+        "stats.go",
+        "timed.go",
+        "turn.go",
+    ],
+    embedsrcs = ["state.yang"],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/device",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//cli/conf",
+        "//cli/gnmi",
+        "//cli/plan",
+        "//cli/session",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "device_test",
+    srcs = ["state_internal_test.go"],
+    embed = [":device"],
+    deps = [
+        "//cli/conf",
+        "//cli/gnmi",
+    ],
+)

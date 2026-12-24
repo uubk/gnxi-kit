@@ -1,0 +1,29 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "gnmi",
+    srcs = [
+        "bridge.go",
+        "mask.go",
+        "path.go",
+        "router.go",
+        "server.go",
+        "set.go",
+        "source.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/gnmi",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//auth",
+        "//cli/conf",
+        "//gnmi",
+        "//schema",
+        "//target",
+        "//tree",
+        "@com_github_openconfig_gnmi//proto/gnmi",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+        "@org_golang_google_protobuf//proto",
+    ],
+)

@@ -1,6 +1,6 @@
 # gnxi-kit
 
-gnxi-kit is a Go library for gNMI, gNOI and gNSI gateways. It knows no device. Backends own device schemas, discovery, credentials for their devices, and configuration transactions. Put shared model rules in `schema`, data operations in `tree`, target selection in `target`, and caller authorization in `auth`.
+gnxi-kit is a Go library for gNMI, gNOI and gNSI gateways. It knows no device. Backends own device schemas, discovery, credentials for their devices, and configuration transactions. Put shared model rules in `schema`, data operations in `tree`, target selection in `target`, and caller authorization in `auth`. `cli` is what gateways for switches configured through a CLI share: the grammar engine (`cli/conf`), the planner (`cli/plan`), the session (`cli/session`), which takes the commands and replies of one kind of switch as a `Dialect`.
 
 - No documentation beyond a one-line README. No specs, plans or task files. Never commit `.superpowers/`. Record deferred problems briefly in `KNOWN_ISSUES.md`; remove their entries when fixed.
 - Keep comments terse, in the present tense. Explain algorithms and constraints, not history or what a function name already says. Include the version with measured third-party behavior.

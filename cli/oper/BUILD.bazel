@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "oper",
+    srcs = [
+        "conn.go",
+        "oper.go",
+        "poller.go",
+        "stats.go",
+    ],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/oper",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//cli/conf",
+        "//cli/gnmi",
+        "//cli/session",
+        "//schema",
+    ],
+)
+
+go_test(
+    name = "oper_test",
+    srcs = ["poller_test.go"],
+    embed = [":oper"],
+    deps = ["//cli/conf"],
+)

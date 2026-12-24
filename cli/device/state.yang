@@ -1,0 +1,148 @@
+module @module@ {
+  yang-version 1.1;
+  namespace "@namespace@";
+  prefix @prefix@;
+
+  import ietf-yang-types { prefix yang; }
+
+  organization "@organization@";
+  description
+    "What the @gateway@ gateway knows of a switch beside its running
+     configuration (module @config@): the age of the configuration it
+     serves, whether the saved configuration differs from the running one,
+     the settings that wait for a reload, and the reload that guards a
+     change. All of it is read-only, except the leaves of control, which
+     hold no data: a gNMI Set that writes one asks the gateway to act.";
+
+  revision @revision@;
+
+  container gateway {
+    description "The gateway's view of the switch.";
+
+    container cache {
+      config false;
+      description "The running configuration the gateway serves.";
+      leaf read-time {
+        type yang:date-and-time;
+        description "When the configuration served was read from the switch; absent while none is served.";
+      }
+      leaf expiry-time {
+        type yang:date-and-time;
+        description
+          "When the configuration served is withdrawn if the switch cannot
+           be read by then: three intervals of -reread after read-time. The
+           gateway reads the switch again every interval, so this time
+           moves on with each read. While stale, the configuration is
+           withdrawn at the first read that fails.";
+      }
+      leaf stale {
+        type boolean;
+        description
+          "The switch may hold another configuration than the one served:
+           it said it changed, or a change is in progress, and no read has
+           caught up yet.";
+      }
+      leaf stale-time {
+        type yang:date-and-time;
+        description "When the configuration served became stale.";
+      }
+      leaf unparsed-lines {
+        type uint32;
+        description "Lines of the configuration served that the grammar has no command for; they are not served.";
+      }
+    }
+
+    container saved {
+      config false;
+      description "The saved configuration, which the switch boots.";
+      leaf read-time {
+        type yang:date-and-time;
+        description "When the gateway last read the saved configuration or saved the running one.";
+      }
+      leaf differs {
+        type boolean;
+        description "The running configuration differs from the saved one; a reload would lose the difference.";
+      }
+      leaf save {
+        type boolean;
+        description
+          "The gateway runs write memory after each Set the switch holds
+           (-save=true); false leaves saving to the operator.";
+      }
+    }
+
+    container reload {
+      config false;
+      description "What waits for a reload, and the reload scheduled.";
+      leaf boot-time {
+        type yang:date-and-time;
+        description "When the switch started, from its uptime.";
+      }
+      leaf-list pending {
+        type string;
+        description
+          "The gNMI paths of settings that take effect only after write
+           memory and a reload, and whose running value differs from the
+           configuration the switch booted with. That is the saved
+           configuration as the gateway first read it, or first read it after
+           the switch restarted.";
+      }
+      container guard {
+        description "A scheduled reload, such as the one that guards a change.";
+        leaf status {
+          type enumeration {
+            enum none {
+              description "No reload is pending.";
+            }
+            enum armed {
+              description "The reload guards the change in progress.";
+            }
+            enum pending {
+              description "A change that failed, and could not be taken back, left its guard reload scheduled.";
+            }
+            enum scheduled {
+              description
+                "The switch tells of a reload this run of the gateway did not
+                 schedule: one of others, or the guard of an earlier run that
+                 stopped during a Set. The gateway neither replaces nor
+                 cancels it on its own; whoever decides that the running
+                 configuration is the one wanted cancels it, on the switch
+                 with reload cancel or with CancelReboot of gNOI System,
+                 which the next Set notices.";
+            }
+            enum requested {
+              description
+                "A client asked for the reload with Reboot of gNOI System.
+                 CancelReboot cancels it. The configuration may be saved
+                 before it runs.";
+            }
+          }
+          description "Changes are refused while a reload is pending or scheduled.";
+        }
+        leaf reload-time {
+          type yang:date-and-time;
+          description "When the reload is taken to have run, at the latest.";
+        }
+      }
+    }
+
+    container control {
+      description
+        "What a client asks the gateway to do with a gNMI Set (update or
+         replace) that writes true to a leaf. A leaf holds no data: Get and
+         Subscribe never tell of it, and a delete is refused. In a Set that
+         also changes the configuration (module @config@), the leaves
+         take effect after the switch holds the change, and not at all when
+         the change fails.";
+      leaf save {
+        type boolean;
+        description
+          "true saves the running configuration as the one the switch
+           boots (write memory), whatever -save says. It is refused while a
+           reload is pending that guards a failed Set, or that the gateway
+           did not schedule: saving would make that reload keep what it is
+           there to undo.";
+      }
+    }
+  }
+}

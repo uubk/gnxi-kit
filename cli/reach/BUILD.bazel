@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "reach",
+    srcs = ["reach.go"],
+    importpath = "github.com/uubk/gnxi-kit/v2/cli/reach",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//cli/session",
+        "//store",
+        "@org_golang_x_crypto//ssh",
+        "@org_golang_x_crypto//ssh/knownhosts",
+    ],
+)
+
+go_test(
+    name = "reach_test",
+    srcs = ["reach_test.go"],
+    embed = [":reach"],
+    deps = [
+        "//cli/session",
+        "@org_golang_x_crypto//ssh",
+    ],
+)
