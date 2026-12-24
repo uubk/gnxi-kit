@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.1.0](https://github.com/uubk/gnxi-kit/compare/v2.0.1...v2.1.0) (2026-12-24)
+
+
+### Features
+
+* add cli, what gateways for CLI-configured switches share ([49835b6](https://github.com/uubk/gnxi-kit/commit/49835b6d1468742c77cb356cf2d9ec95da3b3522))
+* **cli:** add device, the configuration of one switch and its changes ([6b131d0](https://github.com/uubk/gnxi-kit/commit/6b131d0d258c1c401e2db5b81a696b39030ae645))
+* **cli:** add gateway, gnoi and gnsi, the services of a gateway for one kind of switch ([fd114b5](https://github.com/uubk/gnxi-kit/commit/fd114b550903ef89255ea0f8aa3cf4bb1da2a664))
+* **cli:** add gnmi, the gNMI server over trees of a grammar ([9a69ac8](https://github.com/uubk/gnxi-kit/commit/9a69ac82ee8c536404949fd45e5b12e74e289266))
+* **cli:** add oper, the areas of operational state and their poller ([40fe488](https://github.com/uubk/gnxi-kit/commit/40fe4883191a7b1e01dd7a3ab6ba89a5eabde7f0))
+* **cli:** generate the YANG modules of a gateway, test that they are current, and take its build from its kind ([68eb326](https://github.com/uubk/gnxi-kit/commit/68eb32662e4dc944057b0b9412fbc1a5406c87f2))
+* **cli:** read, print and type what IOS prints ([bda1a68](https://github.com/uubk/gnxi-kit/commit/bda1a68bbb1c9106245d57384c2b82698c610db4))
+* **cli:** run a change under the rollback of the switch itself, and log a change that fails ([a7db636](https://github.com/uubk/gnxi-kit/commit/a7db63640b71ad8a1d776c80d26752b64d4e6bc4))
+* **cli:** skip blocks the switch keeps for itself, take every mode in parentheses for config mode, and count client keys by account ([76fd403](https://github.com/uubk/gnxi-kit/commit/76fd4036f5cbd5a1f52fc4a575c68c6dd67747d7))
+* **cli:** take the SSH algorithms of a kind of switch from its dialect, and skip what it reprints before an error ([26ee738](https://github.com/uubk/gnxi-kit/commit/26ee738d86e524d07ba277d20c1b82d9f5c043f7))
+* Move shared engine into kit ([25bdf8f](https://github.com/uubk/gnxi-kit/commit/25bdf8f5c09482a8a2e1d147a4a7b98fc76e5183))
+
 ## [2.0.1](https://github.com/uubk/gnxi-kit/compare/v2.0.0...v2.0.1) (2026-12-18)
 
 
