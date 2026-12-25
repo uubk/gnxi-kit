@@ -38,6 +38,33 @@ type parser struct {
 	// body is the leaf whose text the lines are, up to the line that ends
 	// with its delimiter.
 	body *body
+	// joins are the blocks read that stand for several entries (Joins).
+	joins []join
+}
+
+// join is a block of several entries of list in tree in: the lines of the
+// block are read into the entry of the first key, and are those of all.
+type join struct {
+	list *Node
+	in   Tree
+	keys []string
+}
+
+// spread gives every entry of the blocks of several what the first of them
+// holds.
+func (p *parser) spread() {
+	for _, j := range p.joins {
+		key := j.list.Keys[0]
+		first := entry(j.in, j.list, map[string]any{key: j.keys[0]})
+		for _, k := range j.keys[1:] {
+			e := entry(j.in, j.list, map[string]any{key: k})
+			for name, v := range Clone(first) {
+				if name != key {
+					e[name] = v
+				}
+			}
+		}
+	}
 }
 
 // body is the text of a leaf with a Body, read so far.
@@ -124,6 +151,7 @@ func Parse(root *Node, text string) (Tree, []Unparsed) {
 			unknown = !known
 		}
 	}
+	p.spread()
 	return tree, unparsed
 }
 
@@ -220,10 +248,19 @@ func (p *parser) try(g *Node, tree func() Tree, words []string, indent int) bool
 			}
 			fallthrough
 		default:
-			if keys, ok := c.run(words); ok {
+			if keys, ok := c.run(words, c.Runs); ok {
 				for _, k := range keys {
 					entry(tree(), c, map[string]any{c.Keys[0]: k})
 				}
+				return true
+			}
+			if keys, ok := c.run(words, c.Joins); ok {
+				t := tree()
+				for _, k := range keys {
+					entry(t, c, map[string]any{c.Keys[0]: k})
+				}
+				p.joins = append(p.joins, join{list: c, in: t, keys: keys})
+				p.stack = append(p.stack, mode{node: c, tree: entry(t, c, map[string]any{c.Keys[0]: keys[0]}), indent: indent + c.Indent})
 				return true
 			}
 			vals, neg, ok := matchNode(c, words, p.raw)
@@ -411,10 +448,10 @@ func entry(t Tree, list *Node, vals map[string]any) Tree {
 	return e
 }
 
-// run reads words as the line of a list that prints runs of entries
-// (Runs), naming more than one: their keys.
-func (n *Node) run(words []string) ([]string, bool) {
-	if n.Runs == nil || len(words) != len(n.toks) {
+// run reads words as the line of a list that prints entries together, as
+// the ranges r (Runs, Joins), naming more than one: their keys.
+func (n *Node) run(words []string, r Ranges) ([]string, bool) {
+	if r == nil || len(words) != len(n.toks) {
 		return nil, false
 	}
 	last := len(words) - 1
@@ -423,6 +460,6 @@ func (n *Node) run(words []string) ([]string, bool) {
 			return nil, false
 		}
 	}
-	keys, err := n.Runs.Parse(words[last:])
+	keys, err := r.Parse(words[last:])
 	return keys, err == nil && len(keys) > 1
 }

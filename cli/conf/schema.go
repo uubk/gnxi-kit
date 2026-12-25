@@ -65,6 +65,10 @@ type Node struct {
 	// together, neighbours as ranges: "vlan 60-61", "vlan 63,65". An entry
 	// with content prints by itself and ends the line before it.
 	Runs Ranges
+	// Joins prints the entries of a list that hold the same content as
+	// one block, at the place of the first of them, their keys as ranges:
+	// "vlan configuration 2-3,5,9". A line typed names one entry.
+	Joins Ranges
 	// Unset is the line the switch prints where the node holds nothing, as
 	// "no ip address" in an interface without an address.
 	Unset string
@@ -279,6 +283,7 @@ func Wrapped(width int, more string) Option {
 	return func(n *Node) { n.Width, n.More = width, more }
 }
 func Runs(r Ranges) Option     { return func(n *Node) { n.Runs = r } }
+func Joined(r Ranges) Option   { return func(n *Node) { n.Joins = r } }
 func Unset(line string) Option { return func(n *Node) { n.Unset = line } }
 func Body() Option             { return func(n *Node) { n.Body = true } }
 func Quoted() Option           { return func(n *Node) { n.Quoted = true } }
@@ -510,6 +515,9 @@ func (n *Node) compile(parent *Node) error {
 	if n.Runs != nil && (n.Kind != KList || len(n.Keys) != 1 || n.Cmd == "") {
 		return fmt.Errorf("%s: only a list with a line and one key prints runs of entries", n.path())
 	}
+	if n.Joins != nil && (n.Kind != KList || len(n.Keys) != 1 || n.Cmd == "" || n.Runs != nil) {
+		return fmt.Errorf("%s: only a list with a line and one key, which prints no runs of entries, joins entries", n.path())
+	}
 	if n.More != "" {
 		if _, ok := n.Ranges.(Itemized); !ok || n.Kind != KLeafList || n.Width <= 0 {
 			return fmt.Errorf("%s: only a leaf-list of ranges in items goes on on more lines", n.path())
@@ -581,10 +589,10 @@ func (n *Node) compile(parent *Node) error {
 		}
 		*t.toks = toks
 	}
-	if n.Runs != nil {
+	if n.Runs != nil || n.Joins != nil {
 		last := len(n.toks) - 1
 		if last < 1 || !n.toks[last].ph || n.toks[last].name != n.Keys[0] || slices.ContainsFunc(n.toks[:last], func(t tok) bool { return t.lit == "" }) {
-			return fmt.Errorf("%s: a list that prints runs of entries has a line of words and its key", n.path())
+			return fmt.Errorf("%s: a list that prints runs of entries, or joins entries, has a line of words and its key", n.path())
 		}
 	}
 	return nil
