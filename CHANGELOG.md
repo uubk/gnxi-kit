@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.0](https://github.com/uubk/gnxi-kit/compare/v2.1.0...v2.2.0) (2026-12-25)
+
+
+### Features
+
+* **cli:** entries of a list that print as one block ([134a6ac](https://github.com/uubk/gnxi-kit/commit/134a6ac45ff7e4de0742d2979eec9dd0b531d80a))
+* **cli:** read what a switch keeps beside its configuration ([6a3101e](https://github.com/uubk/gnxi-kit/commit/6a3101e079f2dea77f74397787fcfe936770d46f))
+* **cli:** settings beside the configuration, and entries printed as one block ([3e8f1c1](https://github.com/uubk/gnxi-kit/commit/3e8f1c1b5769cc6aff42557f19301af1731e66db))
+
 ## [2.1.0](https://github.com/uubk/gnxi-kit/compare/v2.0.1...v2.1.0) (2026-12-24)
 
 
