@@ -40,7 +40,7 @@ func (s *Switch) startup(ctx context.Context) (conf.Tree, []string, bool) {
 		s.log.Warn("cannot read the saved configuration", "error", err)
 		return nil, nil, false
 	}
-	text, err := sess.StartupConfig(ctx)
+	text, err := s.whole(ctx, sess, sess.StartupConfig)
 	if err != nil {
 		s.log.Warn("cannot read the saved configuration", "error", err)
 		s.DropUnlessSynced(err)
