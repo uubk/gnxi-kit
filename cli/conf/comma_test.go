@@ -181,6 +181,76 @@ func TestPromptIsATemplate(t *testing.T) {
 	}
 }
 
+// The entries of the same content are one block of the keys of all, at the
+// place of the first of them; a line typed names one entry.
+func TestJoinedEntries(t *testing.T) {
+	const text = `vlan configuration 1,9
+ guard uplink
+vlan configuration 2-3,5
+ guard client
+ flood
+vlan configuration 4
+ guard client
+!
+end
+`
+	root, err := Compile(Container("root", "",
+		List("configuration", "vlan configuration {id}", "id", Joined(CommaRanges{Min: 1, Max: 4094}), Sorted(), Content(),
+			Leaf("id", "", VlanID),
+			Leaf("guard", "guard {}", String, Overwrites()),
+			Flag("flood", "flood"),
+		),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, unparsed := Parse(root, text)
+	if len(unparsed) != 0 {
+		t.Fatalf("lines without a command: %+v", unparsed)
+	}
+	want := Tree{"configuration": []Tree{
+		{"id": "1", "guard": "uplink"}, {"id": "9", "guard": "uplink"},
+		{"id": "2", "guard": "client", "flood": true}, {"id": "3", "guard": "client", "flood": true}, {"id": "5", "guard": "client", "flood": true},
+		{"id": "4", "guard": "client"},
+	}}
+	if !reflect.DeepEqual(tree, want) {
+		t.Fatalf("tree:\n %v\nwant:\n %v", tree, want)
+	}
+	if got := Render(root, Normalize(root, tree)); got != text {
+		t.Errorf("rendered:\n%s\nwant:\n%s", got, text)
+	}
+
+	cfg := NewConfig(root, tree)
+	k := cfg.Cursor()
+	for _, line := range []string{"vlan configuration 9", "guard client", "flood"} {
+		if _, err := k.Line(line); err != nil {
+			t.Fatalf("%q: %v", line, err)
+		}
+	}
+	const after = `vlan configuration 1
+ guard uplink
+vlan configuration 2-3,5,9
+ guard client
+ flood
+vlan configuration 4
+ guard client
+!
+end
+`
+	if got := cfg.Text(); got != after {
+		t.Errorf("after the lines of one entry:\n%s\nwant:\n%s", got, after)
+	}
+}
+
+func TestJoinedEntriesNeedALineOfWordsAndTheKey(t *testing.T) {
+	_, err := Compile(Container("root", "",
+		List("configuration", "vlan {id} configuration", "id", Joined(CommaRanges{Min: 1, Max: 4094}), Leaf("id", "", VlanID)),
+	))
+	if err == nil || !strings.Contains(err.Error(), "joins entries") {
+		t.Errorf("Compile: %v; want an error about a list that joins entries", err)
+	}
+}
+
 func TestRunsNeedALineOfWordsAndTheKey(t *testing.T) {
 	_, err := Compile(Container("root", "",
 		List("vlan", "vlan {id} by port", "id", Runs(CommaRanges{Min: 1, Max: 4094}), Leaf("id", "", VlanID)),

@@ -89,6 +89,12 @@ type Options struct {
 	// prints as another text than the one it is set with, and that before
 	// holds, as before holds it. It is called with the turn held.
 	Held func(ctx context.Context, desired, before conf.Tree) (conf.Tree, error)
+	// Beside, when set, reads what the switch keeps of its configuration
+	// outside the text it prints, as lines of the grammar typed at the top
+	// of config mode. They count as lines of the running and of the saved
+	// configuration alike: nothing tells whether the switch saved them. It
+	// is called with the turn held.
+	Beside func(ctx context.Context, sess *session.Session) (string, error)
 	// Admit, when set, says why no change is made to a switch that holds
 	// running; empty where one is.
 	Admit func(running conf.Tree) string
@@ -509,7 +515,7 @@ func (s *Switch) running(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, err := sess.RunningConfig(ctx)
+	text, err := s.whole(ctx, sess, sess.RunningConfig)
 	if err == nil || fresh || ctx.Err() != nil {
 		if err != nil {
 			s.Drop()
@@ -521,10 +527,24 @@ func (s *Switch) running(ctx context.Context) (string, error) {
 	if sess, err = s.Session(ctx); err != nil {
 		return "", err
 	}
-	if text, err = sess.RunningConfig(ctx); err != nil {
+	if text, err = s.whole(ctx, sess, sess.RunningConfig); err != nil {
 		s.Drop()
 	}
 	return text, err
+}
+
+// whole is the configuration that printed reads, behind the lines of what
+// the switch keeps beside it (Options.Beside).
+func (s *Switch) whole(ctx context.Context, sess *session.Session, printed func(context.Context) (string, error)) (string, error) {
+	text, err := printed(ctx)
+	if err != nil || s.opts.Beside == nil {
+		return text, err
+	}
+	beside, err := s.opts.Beside(ctx, sess)
+	if err != nil {
+		return "", fmt.Errorf("what the switch keeps beside its configuration: %w", err)
+	}
+	return beside + text, nil
 }
 
 // Session returns the session, dialling one if there is none. Called with

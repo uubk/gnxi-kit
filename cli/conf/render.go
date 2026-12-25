@@ -1,6 +1,8 @@
 package conf
 
 import (
+	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -149,6 +151,10 @@ func (r *renderer) held(c *Node, tree Tree, indent int) {
 			}
 			run = nil
 		}
+		if c.Joins != nil {
+			r.joined(c, entries, indent)
+			return
+		}
 		for _, e := range entries {
 			switch {
 			case c.Runs != nil && c.bare(e):
@@ -172,6 +178,33 @@ func (r *renderer) held(c *Node, tree Tree, indent int) {
 		for _, words := range leafLines(c, tree, indent) {
 			r.emit(indent, words)
 		}
+	}
+}
+
+// joined writes the entries of list c, which joins those of the same
+// content (Joins): each block names the keys of its entries.
+func (r *renderer) joined(c *Node, entries []Tree, indent int) {
+	key := c.Keys[0]
+	content := func(e Tree) Tree {
+		rest := maps.Clone(e)
+		delete(rest, key)
+		return rest
+	}
+	done := make([]bool, len(entries))
+	for i, e := range entries {
+		if done[i] {
+			continue
+		}
+		var keys []string
+		for j := i; j < len(entries); j++ {
+			if !done[j] && reflect.DeepEqual(content(e), content(entries[j])) {
+				k, _ := entries[j][key].(string)
+				keys, done[j] = append(keys, k), true
+			}
+		}
+		block := maps.Clone(e)
+		block[key] = strings.Join(c.Joins.Format(keys), " ")
+		r.block(c, block, indent)
 	}
 }
 

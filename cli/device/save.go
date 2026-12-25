@@ -65,7 +65,7 @@ func (s *Switch) WriteMemory(ctx context.Context, held conf.Tree) error {
 		s.Drop()
 		return fmt.Errorf("write memory: %w", err)
 	}
-	text, err := sess.StartupConfig(ctx)
+	text, err := s.whole(ctx, sess, sess.StartupConfig)
 	if err != nil {
 		s.DropUnlessSynced(err)
 		return fmt.Errorf("reading the saved configuration after write memory: %w", err)
