@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/uubk/gnxi-kit/compare/v2.2.0...v2.2.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** prove a new enable password on IOS, and none that the switch holds ([cb6897d](https://github.com/uubk/gnxi-kit/commit/cb6897d864aa8abbfe2865c354536e3061fabc5f))
+
 ## [2.2.0](https://github.com/uubk/gnxi-kit/compare/v2.1.0...v2.2.0) (2026-12-25)
 
 
