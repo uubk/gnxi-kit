@@ -153,7 +153,9 @@ func (s *Switch) apply(ctx context.Context, started time.Time, before, desired c
 	if s.opts.PreparePasswords != nil {
 		var release func()
 		var err error
-		confirm, commit, release, err = s.opts.PreparePasswords(ctx, before, desired)
+		// A password stated in clear text that the switch holds as its
+		// digest is no new password.
+		confirm, commit, release, err = s.opts.PreparePasswords(ctx, before, conf.HeldSecrets(s.root, desired, before))
 		if err != nil {
 			return nil, err
 		}

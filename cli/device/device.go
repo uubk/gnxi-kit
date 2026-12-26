@@ -73,7 +73,8 @@ type Options struct {
 	// Save runs "write memory" after a change the switch holds.
 	Save bool
 	// PreparePasswords supplies a context to confirm new credentials on a
-	// fresh connection. A nil commit means there is no rotation.
+	// fresh connection. A nil commit means there is no rotation. desired
+	// states each secret the switch holds already in the switch's form.
 	PreparePasswords func(ctx context.Context, before, desired conf.Tree) (confirm context.Context, commit func() error, release func(), err error)
 	// Guard, when set, guards each change with a reload the switch runs
 	// after Guard (whole minutes, at most the dialect's MaxReload) from its

@@ -13,6 +13,10 @@ type Dialect struct {
 	// Configure enters config mode and End returns from any config mode
 	// to privileged EXEC.
 	Enable, Exit, Configure, End string
+	// Disable leaves privileged EXEC for user EXEC on a switch where Exit
+	// does not: IOS 15.2 ends the session at "exit" in privileged EXEC.
+	// Empty where Exit does.
+	Disable string
 	// Setup is typed in privileged EXEC after login: what turns paging
 	// off.
 	Setup []string

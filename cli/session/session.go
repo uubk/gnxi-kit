@@ -193,7 +193,7 @@ func (s *Session) login(ctx context.Context) error {
 		}
 	}
 	if challenge && s.mode == ModePrivileged {
-		if _, err := s.command(ctx, s.d.Exit, nil); err != nil {
+		if _, err := s.command(ctx, cmp.Or(s.d.Disable, s.d.Exit), nil); err != nil {
 			return err
 		}
 		if s.mode != ModeUser {
@@ -283,8 +283,10 @@ func (s *Session) enable(ctx context.Context, password string, challenge bool) e
 	return nil
 }
 
+// passwordPrompt reports whether line asks for a password. IOS 15.2 prints
+// a blank after the question, "Password: ".
 func passwordPrompt(line string) bool {
-	return strings.HasSuffix(strings.ToLower(line), "password:")
+	return strings.HasSuffix(strings.ToLower(strings.TrimRight(line, " ")), "password:")
 }
 
 // command types line and returns the output between
