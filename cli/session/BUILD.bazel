@@ -51,9 +51,11 @@ go_library(
 go_test(
     name = "session_test",
     srcs = [
+        "challenge_test.go",
         "dialect_test.go",
         "logged_test.go",
         "prompt_test.go",
     ],
     embed = [":session"],
+    deps = ["//cli/fake"],
 )
