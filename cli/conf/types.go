@@ -55,6 +55,9 @@ type Type struct {
 	// same reports whether two values that differ are one secret in two
 	// forms (SameAs).
 	same func(a, b string) bool
+	// sealed reports whether a printed value is one that no value in clear
+	// text can be told the same as (Sealed).
+	sealed func(printed string) bool
 }
 
 // delimited reports whether a value is text typed between two delimiters.
@@ -66,6 +69,16 @@ func (t *Type) delimited() bool { return t != nil && t.lines }
 func (t *Type) SameAs(same func(a, b string) bool) *Type {
 	c := *t
 	c.same = same
+	return &c
+}
+
+// Sealed is t with sealed telling which printed values no value in clear
+// text can be told the same as, such as a key encrypted under a key the
+// switch never prints: a plan types such a secret again whenever it is
+// stated.
+func (t *Type) Sealed(sealed func(printed string) bool) *Type {
+	c := *t
+	c.sealed = sealed
 	return &c
 }
 

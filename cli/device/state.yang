@@ -129,14 +129,17 @@ module @module@ {
 
     container secrets {
       config false;
-      description "The secrets the gateway wrote, as the switch prints them since.";
+      description "The secrets a Set that states them types again.";
       leaf-list changed {
         type string;
         description
-          "The gNMI paths of the secrets whose text the switch prints
-           otherwise, or not at all, than once a Set that stated them held.
-           A secret changed on the switch, beside the gateway, shows here;
-           so does one a later Set changes, until that Set holds.";
+          "The gNMI paths of the secrets a Set that states them types
+           again, though unchanged. One the gateway wrote shows here once
+           the switch prints it otherwise, or not at all, than after that
+           Set held: changed on the switch, beside the gateway, or by a
+           later Set until that Set holds. One the gateway did not write
+           shows here where the switch prints it sealed, in a form no
+           value in clear text compares with.";
       }
     }
 

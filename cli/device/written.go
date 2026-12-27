@@ -186,16 +186,20 @@ func (s *Switch) keepWritten(ctx context.Context, before, stated, after conf.Tre
 	return nil
 }
 
-// changedSecrets are the gNMI paths of the secrets written whose text the
-// switch prints differently now, or not at all. Called with mu held.
+// changedSecrets are the gNMI paths of the secrets a Set that states them
+// types again: those written whose text the switch prints differently now,
+// or not at all, and those not written that it prints sealed. Called with
+// mu held.
 func (s *Switch) changedSecrets(tree conf.Tree) []string {
-	if len(s.written) == 0 {
-		return nil
-	}
 	held := secretLeaves(s.root, tree)
 	var out []string
 	for path, w := range s.written {
 		if at, ok := held[path]; !ok || at.value() != w.Printed {
+			out = append(out, path)
+		}
+	}
+	for path, at := range held {
+		if _, ok := s.written[path]; !ok && at.node.Sealed(at.value()) {
 			out = append(out, path)
 		}
 	}
