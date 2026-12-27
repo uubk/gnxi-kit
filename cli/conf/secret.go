@@ -71,6 +71,12 @@ func (n *Node) SameSecret(a, b string) bool {
 	return okA && okB && fa == fb
 }
 
+// Sealed reports whether v, a value of the secret leaf n as the switch
+// prints it, is one no value in clear text can be told the same as.
+func (n *Node) Sealed(v string) bool {
+	return n.Secret && v != n.Mask && n.Type.sealed != nil && n.Type.sealed(v)
+}
+
 // HeldSecrets is a copy of want with each secret that is the same as the
 // one have holds at its place (SameSecret) in have's form, so that a plan
 // does not type it again.
