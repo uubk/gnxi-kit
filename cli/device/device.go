@@ -90,6 +90,9 @@ type Options struct {
 	// prints as another text than the one it is set with, and that before
 	// holds, as before holds it. It is called with the turn held.
 	Held func(ctx context.Context, desired, before conf.Tree) (conf.Tree, error)
+	// Written, when set, keeps what the switch printed for the secrets a
+	// change stated (Written).
+	Written Written
 	// Beside, when set, reads what the switch keeps of its configuration
 	// outside the text it prints, as lines of the grammar typed at the top
 	// of config mode. They count as lines of the running and of the saved
@@ -197,6 +200,10 @@ type Switch struct {
 	state        *gnmi.Snapshot
 	stateChanged chan struct{}
 	derived      derived
+	// written are the secrets written (Written); writtenRead tells that
+	// Options.Written was read, owned with turn.
+	written     writtenSecrets
+	writtenRead bool
 }
 
 // guard is the status of a reload that may be pending, and the time by
@@ -459,6 +466,7 @@ func (s *Switch) Open() *session.Session { return s.sess }
 // Reread reads the configuration and publishes it. Called with the turn
 // held.
 func (s *Switch) Reread(ctx context.Context) (*gnmi.Snapshot, error) {
+	s.loadWritten(ctx)
 	started := time.Now()
 	snap, unparsed, err := s.fetch(ctx, started)
 	if err != nil {

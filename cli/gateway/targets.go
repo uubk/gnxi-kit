@@ -214,6 +214,7 @@ func (doc targetsDoc) targetOf(own []member, process Options) (Options, error) {
 	if !file {
 		doc.passwords.bind(&o, process.at.Secrets)
 		o.Reach.FirstUse = keptKey{settings: process.at.Settings, name: o.Name, seen: process.hostKeys}
+		o.written = keptWritten{settings: process.at.Settings, name: o.Name}
 	}
 	o.SyslogListen = process.SyslogListen
 	return o, checkTarget(&o, set)

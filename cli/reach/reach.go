@@ -30,8 +30,8 @@ type Flags struct {
 	Serial string
 	Baud   int
 	serial bool
-	// Secrets holds the passwords the flags name: the command's own, or
-	// the directory of RegisterSecrets.
+	// Secrets holds the passwords and the private key the flags name: the
+	// command's own, or the directory of RegisterSecrets.
 	Secrets store.Store
 	// EnablePassword names the enable password in Secrets.
 	EnablePassword string
@@ -59,8 +59,10 @@ type FirstUse interface {
 type Hop struct {
 	Addr string
 	User string
-	// Password names the password of User in the secrets.
+	// Password names the password of User in the secrets, PrivateKey its
+	// private key: unencrypted, in PEM.
 	Password   string
+	PrivateKey string
 	KnownHosts string
 	HostKey    string
 }
@@ -89,8 +91,9 @@ const (
 	flagTimeout = "command-timeout"
 	flagUser    = "user"
 	// flagPassword names the secret of a password.
-	flagPassword = "password-secret"
-	flagSecrets  = "secrets"
+	flagPassword   = "password-secret"
+	flagPrivateKey = "private-key-secret"
+	flagSecrets    = "secrets"
 	// sshPrefix starts the names of the flags of the SSH algorithms.
 	sshPrefix = "ssh-"
 )
@@ -106,13 +109,15 @@ const (
 )
 
 // networkFlags are the flags of the switch that are for SSH only.
-var networkFlags = []string{"known-hosts", "host-key"}
+var networkFlags = []string{"known-hosts", "host-key", flagPrivateKey}
 
 // Register adds the flags to fs; switchUsage describes -switch.
 func (f *Flags) Register(fs *flag.FlagSet, switchUsage string) {
 	fs.StringVar(&f.Target.Addr, flagSwitch, "", switchUsage)
 	fs.StringVar(&f.Target.User, flagUser, "", "user name on the switch")
 	fs.StringVar(&f.Target.Password, flagPassword, "", "the secret that holds the password of the user on the switch")
+	fs.StringVar(&f.Target.PrivateKey, flagPrivateKey, "", "the secret that holds the private key of the user on the switch, unencrypted, in PEM; "+
+		"offered before the password")
 	fs.StringVar(&f.Target.KnownHosts, "known-hosts", "", "known_hosts file that holds the host key of the switch")
 	fs.StringVar(&f.Target.HostKey, "host-key", "", "the host key of the switch, as a line of authorized_keys (\"ssh-ed25519 AAAA...\")")
 	fs.StringVar(&f.EnablePassword, "enable-"+flagPassword, "", "the secret that holds the enable password, if the switch asks for one")
@@ -133,10 +138,10 @@ func (f *Flags) RegisterSerial(fs *flag.FlagSet) {
 	fs.IntVar(&f.Baud, flagBaud, session.DefaultBaud, "with -"+flagSerial+": the speed the console of the switch runs at, which is left as it is")
 }
 
-// RegisterSecrets adds the flag of the directory that holds the passwords,
-// for a command that keeps no secrets of its own.
+// RegisterSecrets adds the flag of the directory that holds the passwords
+// and the private key, for a command that keeps no secrets of its own.
 func (f *Flags) RegisterSecrets(fs *flag.FlagSet) {
-	fs.Func(flagSecrets, "the directory whose files hold the passwords, each named as a -*"+flagPassword+" flag names it; a last line break is not part of one",
+	fs.Func(flagSecrets, "the directory whose files hold the passwords and the private key, each named as a -*-secret flag names it; a last line break is not part of one",
 		func(s string) error {
 			if s == "" {
 				return errors.New("no directory")
@@ -163,8 +168,8 @@ func (f *Flags) Check(set map[string]bool) error {
 	switch h := f.Target; {
 	case h.User == "":
 		return fmt.Errorf("-%s needs -%s", flagSwitch, flagUser)
-	case h.Password == "":
-		return fmt.Errorf("-%s needs -%s", flagSwitch, flagPassword)
+	case h.Password == "" && h.PrivateKey == "":
+		return fmt.Errorf("-%s needs -%s or -%s", flagSwitch, flagPassword, flagPrivateKey)
 	case h.KnownHosts != "" && h.HostKey != "", h.KnownHosts == "" && h.HostKey == "" && f.FirstUse == nil:
 		return fmt.Errorf("-%s needs one of -known-hosts and -host-key to check the host key", flagSwitch)
 	}
@@ -199,9 +204,16 @@ func (f *Flags) Resolve(ctx context.Context, dialect *session.Dialect) (session.
 	if _, _, err := net.SplitHostPort(addr); err != nil {
 		addr = net.JoinHostPort(addr, sshPort)
 	}
-	password, err := f.secret(ctx, h.Password)
+	var password string
+	var err error
+	if h.Password != "" {
+		if password, err = f.secret(ctx, h.Password); err != nil {
+			return session.SSH{}, session.Options{}, fmt.Errorf("password of the switch: %w", err)
+		}
+	}
+	signer, err := f.Signer(ctx)
 	if err != nil {
-		return session.SSH{}, session.Options{}, fmt.Errorf("password of the switch: %w", err)
+		return session.SSH{}, session.Options{}, err
 	}
 	var check ssh.HostKeyCallback
 	if h.KnownHosts == "" && h.HostKey == "" && f.FirstUse != nil {
@@ -216,7 +228,7 @@ func (f *Flags) Resolve(ctx context.Context, dialect *session.Dialect) (session.
 	if opts.EnablePassword, err = f.enable(ctx); err != nil {
 		return session.SSH{}, session.Options{}, err
 	}
-	target := session.SSH{Addr: addr, User: h.User, Auth: session.PasswordAuth(password), HostKey: check,
+	target := session.SSH{Addr: addr, User: h.User, Auth: session.Auth(signer, password), HostKey: check,
 		KeyExchanges: f.KeyExchanges, Ciphers: f.Ciphers, MACs: f.MACs, HostKeyAlgorithms: f.HostKeyAlgorithms}
 	if len(target.KeyExchanges) == 0 {
 		target.KeyExchanges = dialect.KeyExchanges
@@ -247,6 +259,25 @@ func (f *Flags) Open(ctx context.Context, dialect *session.Dialect) (func(contex
 	}
 	port := session.Serial{Device: f.Serial, Baud: f.Baud}
 	return func(context.Context) (io.ReadWriteCloser, error) { return session.OpenSerial(port) }, opts, nil
+}
+
+// Signer reads the private key of the user, nil where none is named. IOS
+// 15.2(7)E9 takes an RSA key: it sends no server-sig-algs, and x/crypto
+// v0.59 then signs with ssh-rsa.
+func (f *Flags) Signer(ctx context.Context) (ssh.Signer, error) {
+	if f.Target.PrivateKey == "" {
+		return nil, nil
+	}
+	text, err := f.secret(ctx, f.Target.PrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("private key of the switch: %w", err)
+	}
+	// The errors of the parser name no part of the key.
+	signer, err := ssh.ParsePrivateKey([]byte(text))
+	if err != nil {
+		return nil, fmt.Errorf("private key of the switch: the secret %s holds no unencrypted private key in PEM: %w", f.Target.PrivateKey, err)
+	}
+	return signer, nil
 }
 
 // enable reads the enable password, empty where none is named.

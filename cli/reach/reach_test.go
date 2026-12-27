@@ -1,19 +1,26 @@
 package reach
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"flag"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/uubk/gnxi-kit/v2/cli/fake"
 	"github.com/uubk/gnxi-kit/v2/cli/session"
+	"github.com/uubk/gnxi-kit/v2/store"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -119,7 +126,8 @@ func TestCheck(t *testing.T) {
 		{sw, ""},
 		{sw + "-enable-password-secret e -command-timeout 10s -ssh-ciphers aes128-ctr,aes256-ctr", ""},
 		{"-switch s -password-secret pw -host-key k", "needs -user"},
-		{"-switch s -user u -host-key k", "needs -password-secret"},
+		{"-switch s -user u -host-key k -private-key-secret key", ""},
+		{"-switch s -user u -host-key k", "needs -password-secret or -private-key-secret"},
 		{"-switch s -user u -password-secret pw", "-known-hosts and -host-key"},
 		{sw + "-command-timeout 0s", "-command-timeout must be positive"},
 	}
@@ -186,5 +194,105 @@ func TestResolve(t *testing.T) {
 	f.Secrets = nil
 	if _, _, err := f.Resolve(t.Context(), dialect); err == nil || !strings.Contains(err.Error(), "no secrets") {
 		t.Errorf("Resolve without secrets: %v", err)
+	}
+}
+
+// A user logs in with the private key of -private-key-secret, in OpenSSH or
+// PKCS#1 PEM, offered before the password; the serial console takes none.
+func TestPrivateKey(t *testing.T) {
+	_, edKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	openSSH, err := ssh.MarshalPrivateKey(edKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkcs1 := &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsaKey)}
+	keys := map[string][]byte{"ed25519": pem.EncodeToMemory(openSSH), "rsa": pem.EncodeToMemory(pkcs1)}
+	var passwords atomic.Int32
+	srv, err := fake.Listen(fake.Options{
+		Login: func(_, _ string) error {
+			passwords.Add(1)
+			return fake.ErrBadLogin
+		},
+		PublicKey: func(user string, key ssh.PublicKey) error {
+			for _, text := range keys {
+				signer, err := ssh.ParsePrivateKey(text)
+				if err != nil {
+					return err
+				}
+				if user == "u" && bytes.Equal(key.Marshal(), signer.PublicKey().Marshal()) {
+					return nil
+				}
+			}
+			return fake.ErrBadLogin
+		},
+		Shell: func(io.ReadWriteCloser) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	_, otherKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := ssh.MarshalPrivateKey(otherKey, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const garbage = "-----BEGIN OPENSSH PRIVATE KEY-----\nnot-a-key-at-all\n-----END OPENSSH PRIVATE KEY-----\n"
+	dir := t.TempDir()
+	for name, value := range map[string][]byte{"rsa": keys["rsa"], "ed25519": keys["ed25519"], "other": pem.EncodeToMemory(other), "pw": []byte("wrong"), "bad": []byte(garbage)} {
+		if err := os.WriteFile(filepath.Join(dir, name), value, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secrets := store.Dir(dir)
+	for _, c := range []struct {
+		name, key, password string
+		ok                  bool
+	}{
+		{"an RSA key", "rsa", "", true},
+		{"an Ed25519 key", "ed25519", "", true},
+		{"a key before a password", "ed25519", "pw", true},
+		{"a key the switch refuses", "other", "", false},
+	} {
+		f := Flags{Target: Hop{Addr: srv.Addr(), User: "u", PrivateKey: c.key, Password: c.password, HostKey: authorizedKey(srv.HostKey())},
+			Secrets: secrets, CommandTimeout: time.Second}
+		if err := f.Check(map[string]bool{}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		target, _, err := f.Resolve(t.Context(), &session.Dialect{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		conn, err := session.DialSSH(t.Context(), target)
+		if err == nil {
+			conn.Close()
+		}
+		if (err == nil) != c.ok {
+			t.Errorf("%s: login %v; want it to succeed %v", c.name, err, c.ok)
+		}
+	}
+	if n := passwords.Load(); n > 0 {
+		t.Errorf("%d passwords offered; want the key first, which the switch takes", n)
+	}
+
+	f := Flags{Target: Hop{Addr: srv.Addr(), User: "u", PrivateKey: "bad", HostKey: authorizedKey(srv.HostKey())},
+		Secrets: secrets, CommandTimeout: time.Second}
+	_, _, err = f.Resolve(t.Context(), &session.Dialect{})
+	if err == nil || !strings.Contains(err.Error(), "the secret bad") || strings.Contains(err.Error(), "not-a-key") {
+		t.Errorf("Resolve with a bad key: %v; want an error naming the secret and not its text", err)
+	}
+
+	set := map[string]bool{"private-key-secret": true}
+	if err := (&Flags{Serial: "/dev/ttyUSB0", Baud: session.DefaultBaud, CommandTimeout: time.Second}).Check(set); err == nil || !strings.Contains(err.Error(), "-private-key-secret is for -switch") {
+		t.Errorf("Check of a console with a key: %v", err)
 	}
 }

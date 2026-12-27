@@ -15,7 +15,7 @@ import (
 )
 
 // revision is the revision of the state module.
-const revision = "2026-11-29"
+const revision = "2026-12-27"
 
 // StateModule names the YANG module of the state tree of a gateway called
 // name, as "icx-gnmi", of organization: <name>-state, with prefix.
@@ -77,6 +77,8 @@ const (
 	stReloadTime = "reload-time"
 	stSave       = "save"
 	stControl    = "control"
+	stSecrets    = "secrets"
+	stChanged    = "changed"
 )
 
 // StateGrammar is the grammar of the state tree: what the gateway knows of
@@ -102,6 +104,9 @@ func StateGrammar() *conf.Node {
 				conf.Leaf(stStatus, "", conf.Enum(GuardNone, guardArmed, guardPending, guardScheduled, guardRequested)),
 				conf.Leaf(stReloadTime, "", conf.String),
 			),
+		),
+		conf.Container(stSecrets, "",
+			conf.LeafList(stChanged, "", conf.String),
 		),
 		// What a Set asks the gateway to do; it holds no data.
 		conf.Container(stControl, "",
@@ -133,8 +138,10 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 type derived struct {
 	snap            *gnmi.Snapshot
 	saved, baseline conf.Tree
+	written         writtenSecrets
 	differs         bool
 	pending         []string
+	changedSecrets  []string
 }
 
 // derive works out derived for the configurations known. Called with mu
@@ -144,10 +151,14 @@ func (s *Switch) derive() derived {
 	same := func(a, b conf.Tree) bool {
 		return reflect.ValueOf(a).UnsafePointer() == reflect.ValueOf(b).UnsafePointer()
 	}
-	if d.snap == s.snap && same(d.saved, s.saved) && same(d.baseline, s.baseline) {
+	sameWritten := reflect.ValueOf(d.written).UnsafePointer() == reflect.ValueOf(s.written).UnsafePointer()
+	if d.snap == s.snap && same(d.saved, s.saved) && same(d.baseline, s.baseline) && sameWritten {
 		return d
 	}
-	d = derived{snap: s.snap, saved: s.saved, baseline: s.baseline}
+	d = derived{snap: s.snap, saved: s.saved, baseline: s.baseline, written: s.written}
+	if s.snap != nil {
+		d.changedSecrets = s.changedSecrets(s.snap.Tree)
+	}
 	if s.snap != nil && s.saved != nil {
 		d.differs = len(plan.Verify(s.root, s.saved, s.snap.Tree)) > 0 || !slices.Equal(s.unparsed, s.savedUnparsed)
 	}
@@ -183,8 +194,12 @@ func (s *Switch) stateTree() conf.Tree {
 	}
 	saved := conf.Tree{stSave: s.opts.Save}
 	reload := conf.Tree{}
+	secrets := conf.Tree{}
 	if s.snap != nil {
 		d := s.derive()
+		if len(d.changedSecrets) > 0 {
+			secrets[stChanged] = d.changedSecrets
+		}
 		cache[stReadTime] = stamp(s.snap.Time)
 		cache[stExpiry] = stamp(s.snap.Time.Add(s.opts.MaxAge))
 		cache[stUnparsed] = strconv.Itoa(len(s.unparsed))
@@ -206,7 +221,7 @@ func (s *Switch) stateTree() conf.Tree {
 		guard[stReloadTime] = stamp(s.guard.until)
 	}
 	reload[stGuard] = guard
-	return conf.Tree{stCache: cache, stSaved: saved, stReload: reload}
+	return conf.Tree{stCache: cache, stSaved: saved, stReload: reload, stSecrets: secrets}
 }
 
 // awaitingReload lists, as gNMI paths, the settings of running that differ

@@ -277,6 +277,7 @@ func (f *fleet) newTarget(ctx context.Context, o Options) (*Target, []any, error
 		Operated:     f.m.operated,
 		Login:        o.Reach.Target.User,
 		HostKey:      hostKey,
+		Written:      o.written,
 		Logger:       f.log,
 		preparePasswords: func(ctx context.Context, before, desired conf.Tree) (context.Context, func() error, func(), error) {
 			return f.preparePasswords(ctx, o, d, before, desired)

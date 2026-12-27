@@ -10,8 +10,9 @@ module @module@ {
     "What the @gateway@ gateway knows of a switch beside its running
      configuration (module @config@): the age of the configuration it
      serves, whether the saved configuration differs from the running one,
-     the settings that wait for a reload, and the reload that guards a
-     change. All of it is read-only, except the leaves of control, which
+     the settings that wait for a reload, the reload that guards a
+     change, and the secrets the switch prints otherwise than after the
+     gateway wrote them. All of it is read-only, except the leaves of control, which
      hold no data: a gNMI Set that writes one asks the gateway to act.";
 
   revision @revision@;
@@ -123,6 +124,19 @@ module @module@ {
           type yang:date-and-time;
           description "When the reload is taken to have run, at the latest.";
         }
+      }
+    }
+
+    container secrets {
+      config false;
+      description "The secrets the gateway wrote, as the switch prints them since.";
+      leaf-list changed {
+        type string;
+        description
+          "The gNMI paths of the secrets whose text the switch prints
+           otherwise, or not at all, than once a Set that stated them held.
+           A secret changed on the switch, beside the gateway, shows here;
+           so does one a later Set changes, until that Set holds.";
       }
     }
 

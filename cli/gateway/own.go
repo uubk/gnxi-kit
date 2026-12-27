@@ -21,8 +21,8 @@ func (k *Kind) OwnModule() conf.Module {
 		Prefix:       k.Prefix + "g",
 		Organization: k.Organization,
 		Description: "The targets the gateway serves, and their defaults. An admin Set of the empty target rewrites gateway.json. " +
-			"Passwords are stored separately and read back as redacted.",
-		Revision: "2026-12-07",
+			"Passwords and private keys are stored separately and read back as redacted.",
+		Revision: "2026-12-27",
 	}
 }
 
@@ -200,11 +200,16 @@ func wantedDoc(k *Kind, was targetsDoc, tree conf.Tree) (targetsDoc, error) {
 					}
 					v = was.passwords[key]
 				}
-				if strings.ContainsAny(v, "\r\n") {
+				switch {
+				case n == memberPrivateKey:
+					// A key in PEM spans lines; the secrets keep it without
+					// its last line break, as store.Secret reads it.
+					v = strings.TrimSuffix(strings.TrimSuffix(v, "\n"), "\r")
+				case strings.ContainsAny(v, "\r\n"):
 					return doc, fmt.Errorf("%s must fit on one line", key)
 				}
 				if v == "" {
-					return doc, fmt.Errorf("no password for %s", key)
+					return doc, fmt.Errorf("no value for %s", key)
 				}
 				doc.passwords[key] = v
 				continue

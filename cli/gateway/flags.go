@@ -12,6 +12,7 @@ import (
 	"time"
 
 	kitaccess "github.com/uubk/gnxi-kit/v2/access"
+	"github.com/uubk/gnxi-kit/v2/cli/device"
 	"github.com/uubk/gnxi-kit/v2/cli/oper"
 	"github.com/uubk/gnxi-kit/v2/cli/reach"
 	"github.com/uubk/gnxi-kit/v2/metrics"
@@ -35,6 +36,9 @@ type Options struct {
 	// hostKeys are the host keys kept of the switches whose key the
 	// targets file names none of.
 	hostKeys *hostKeys
+	// written keeps what the switch printed of the secrets written; nil
+	// keeps nothing.
+	written device.Written
 
 	// MetricsListen is where the metrics are served over HTTP; empty for
 	// nowhere.
@@ -204,8 +208,8 @@ func checkSwitch(o Options, set map[string]bool) error {
 	if _, err := o.Areas(); err != nil {
 		return err
 	}
-	if o.Reach.Target.Password == "" {
-		return fmt.Errorf("switch needs %s in -secrets", passwordKey("password", o.Name))
+	if o.Reach.Target.Password == "" && o.Reach.Target.PrivateKey == "" {
+		return fmt.Errorf("switch needs %s or %s in -secrets", passwordKey("password", o.Name), passwordKey(memberPrivateKey, o.Name))
 	}
 	if err := o.Reach.Check(set); err != nil {
 		return err

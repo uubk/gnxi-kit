@@ -30,8 +30,10 @@ var ErrBadLogin = errors.New("wrong user or password")
 // Options configure a Server.
 type Options struct {
 	// Login checks a login by password or keyboard-interactive
-	// authentication; ErrBadLogin refuses it.
-	Login func(user, password string) error
+	// authentication, PublicKey one by a public key; ErrBadLogin refuses
+	// it. A nil one offers no such authentication.
+	Login     func(user, password string) error
+	PublicKey func(user string, key ssh.PublicKey) error
 	// Shell runs the CLI on a shell until the session ends; its error only
 	// ends the session.
 	Shell func(rw io.ReadWriteCloser) error
@@ -79,11 +81,12 @@ func Listen(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("listen: %w", err)
 	}
 	srv := &Server{opts: opts, ln: ln, hostKey: signer.PublicKey(), conns: map[io.Closer]struct{}{}}
-	srv.config = &ssh.ServerConfig{
-		PasswordCallback: func(meta ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
+	srv.config = &ssh.ServerConfig{}
+	if opts.Login != nil {
+		srv.config.PasswordCallback = func(meta ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
 			return nil, opts.Login(meta.User(), string(password))
-		},
-		KeyboardInteractiveCallback: func(meta ssh.ConnMetadata, challenge ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
+		}
+		srv.config.KeyboardInteractiveCallback = func(meta ssh.ConnMetadata, challenge ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
 			answers, err := challenge(meta.User(), "", []string{"Password: "}, []bool{false})
 			if err != nil {
 				return nil, err
@@ -92,7 +95,12 @@ func Listen(opts Options) (*Server, error) {
 				return nil, ErrBadLogin
 			}
 			return nil, opts.Login(meta.User(), answers[0])
-		},
+		}
+	}
+	if opts.PublicKey != nil {
+		srv.config.PublicKeyCallback = func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+			return nil, opts.PublicKey(meta.User(), key)
+		}
 	}
 	srv.config.KeyExchanges = opts.KeyExchanges
 	srv.config.AddHostKey(signer)
