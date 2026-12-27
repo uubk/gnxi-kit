@@ -90,6 +90,9 @@ type Timed struct {
 	// to what is kept there.
 	Kept    func(output string) string
 	Restore func(kept string) string
+	// Delete is the command that deletes what is kept at kept, which the
+	// switch leaves behind once the change is confirmed or rolled back.
+	Delete func(kept string) string
 	// None reports whether output tells that no rollback is pending, as
 	// Confirm and Revert print it then.
 	None func(output string) bool
@@ -149,7 +152,7 @@ func (d *Dialect) check(console bool) error {
 	case d.ErrorLine == nil || d.WarningLine == nil || d.ConfigHeader == nil:
 		return errors.New("dialect: the kinds of lines are missing")
 	case d.Timed != nil && (d.Timed.Configure == nil || d.Timed.Confirm == "" || d.Timed.Revert == "" || d.Timed.Kept == nil ||
-		d.Timed.Restore == nil || d.Timed.None == nil || d.Timed.Failed == nil):
+		d.Timed.Restore == nil || d.Timed.Delete == nil || d.Timed.None == nil || d.Timed.Failed == nil):
 		return errors.New("dialect: a part of the timed rollback is missing")
 	case console && d.Console == nil:
 		return errors.New("dialect: no serial console")
