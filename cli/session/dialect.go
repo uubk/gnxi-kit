@@ -25,8 +25,9 @@ type Dialect struct {
 	ShowRunning, ShowStartup, ShowVersion, ShowReload string
 	// WriteMemory saves the running configuration. SaveDone, where set, is
 	// the line the switch prints when the save has ended, for a switch
-	// that prints its prompt before it: WriteMemory then waits for that
-	// line and the prompt after it.
+	// that prints its prompt before it: where the switch prints nothing
+	// before its prompt, WriteMemory waits for that line and the prompt
+	// after it.
 	WriteMemory, SaveDone string
 	// Reload reloads at once, CancelReload cancels a scheduled reload,
 	// and ScheduleReload is the command that reloads after minutes,

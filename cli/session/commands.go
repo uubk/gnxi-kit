@@ -248,12 +248,17 @@ func (s *Session) Configure(ctx context.Context, lines []Line) ([]Result, error)
 func (s *Session) WriteMemory(ctx context.Context) error {
 	var done func(text string) bool
 	if s.d.SaveDone != "" {
+		// The save goes on after the prompt only where the switch printed
+		// nothing before it; an answer before it, as a refusal, ends there.
 		done = func(text string) bool {
 			if !s.prompted(text) {
 				return false
 			}
 			lines := strings.Split(text, "\n")
-			return slices.ContainsFunc(lines[:len(lines)-1], func(l string) bool { return strings.TrimSpace(l) == s.d.SaveDone })
+			return slices.ContainsFunc(lines[:len(lines)-1], func(l string) bool {
+				l = strings.TrimSpace(l)
+				return l == s.d.SaveDone || l != "" && l != s.d.WriteMemory
+			})
 		}
 	}
 	_, err := s.exec(ctx, s.d.WriteMemory, done)
