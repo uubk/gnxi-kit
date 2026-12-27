@@ -246,7 +246,17 @@ func (s *Session) Configure(ctx context.Context, lines []Line) ([]Result, error)
 
 // WriteMemory saves the running configuration, from privileged EXEC.
 func (s *Session) WriteMemory(ctx context.Context) error {
-	_, err := s.Exec(ctx, s.d.WriteMemory)
+	var done func(text string) bool
+	if s.d.SaveDone != "" {
+		done = func(text string) bool {
+			if !s.prompted(text) {
+				return false
+			}
+			lines := strings.Split(text, "\n")
+			return slices.ContainsFunc(lines[:len(lines)-1], func(l string) bool { return strings.TrimSpace(l) == s.d.SaveDone })
+		}
+	}
+	_, err := s.exec(ctx, s.d.WriteMemory, done)
 	return err
 }
 
