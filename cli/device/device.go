@@ -466,7 +466,6 @@ func (s *Switch) Open() *session.Session { return s.sess }
 // Reread reads the configuration and publishes it. Called with the turn
 // held.
 func (s *Switch) Reread(ctx context.Context) (*gnmi.Snapshot, error) {
-	s.loadWritten(ctx)
 	started := time.Now()
 	snap, unparsed, err := s.fetch(ctx, started)
 	if err != nil {
@@ -482,6 +481,8 @@ func (s *Switch) Reread(ctx context.Context) (*gnmi.Snapshot, error) {
 // configuration when it is stale or older than MaxAge. Called with turn
 // held.
 func (s *Switch) fetch(ctx context.Context, started time.Time) (*gnmi.Snapshot, []string, error) {
+	// The state a read publishes tells the secrets written from the others.
+	s.loadWritten(ctx)
 	text, err := s.running(ctx)
 	if err != nil {
 		s.mu.Lock()
