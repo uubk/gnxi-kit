@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/uubk/gnxi-kit/compare/v2.6.0...v2.6.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* take the secrets written from their record before every read ([790ecf2](https://github.com/uubk/gnxi-kit/commit/790ecf2868320e5baf795cf3af8729a7eb4006b4))
+
 ## [2.6.0](https://github.com/uubk/gnxi-kit/compare/v2.5.0...v2.6.0) (2026-12-27)
 
 
