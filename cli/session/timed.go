@@ -72,3 +72,13 @@ func (s *Session) Revert(ctx context.Context, kept string) (string, error) {
 	}
 	return text, err
 }
+
+// DeleteKept deletes what the switch keeps at kept, from privileged EXEC.
+func (s *Session) DeleteKept(ctx context.Context, kept string) error {
+	t := s.d.Timed
+	if t == nil {
+		return errNoTimed
+	}
+	_, err := s.Exec(ctx, t.Delete(kept))
+	return err
+}

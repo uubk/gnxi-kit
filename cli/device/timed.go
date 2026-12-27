@@ -55,8 +55,23 @@ func (s *Switch) confirm(ctx context.Context) error {
 		s.DropUnlessSynced(err)
 		return err
 	}
+	kept := s.own.kept
 	s.own = timed{}
+	s.deleteKept(ctx, sess, kept)
 	return nil
+}
+
+// deleteKept deletes the configuration the switch kept to return to,
+// which holds its keys as the change found them, once nothing returns to
+// it. A file that stays is only logged: the change itself stands.
+func (s *Switch) deleteKept(ctx context.Context, sess *session.Session, kept string) {
+	if kept == "" {
+		return
+	}
+	if err := sess.DeleteKept(ctx, kept); err != nil {
+		s.DropUnlessSynced(err)
+		s.LogOf(ctx).Warn("the configuration from before the change stays on the switch", "kept", kept, "err", err)
+	}
 }
 
 // revert takes a failed change back with the switch's own rollback, where
@@ -75,7 +90,9 @@ func (s *Switch) revert(ctx context.Context, now conf.Tree) (conf.Tree, string) 
 	said := "the switch ran its own rollback; "
 	switch {
 	case err == nil:
+		kept := s.own.kept
 		s.own = timed{}
+		s.deleteKept(ctx, sess, kept)
 	case errors.Is(err, session.ErrRejected), errors.Is(err, session.ErrNoRollback):
 		s.own = timed{}
 		said = fmt.Sprintf("the switch's own rollback failed (%v); ", err)
