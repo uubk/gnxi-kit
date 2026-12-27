@@ -1,6 +1,11 @@
 package gateway
 
 import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/pem"
 	"io"
 	"maps"
 	"os"
@@ -8,9 +13,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"sync/atomic"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/uubk/gnxi-kit/v2/cli/conf"
+	"github.com/uubk/gnxi-kit/v2/cli/fake"
 )
 
 func TestParseTargets(t *testing.T) {
@@ -201,3 +212,72 @@ func writeSecret(t *testing.T, dir, name, value string) {
 		t.Fatal(err)
 	}
 }
+
+// A Set that changes a private key logs in with that key alone before the
+// gateway keeps it: a key the switch refuses fails the Set, though the
+// switch would take the password, and the login keeps no host key.
+func TestProveKeys(t *testing.T) {
+	newKey := func() *rsa.PrivateKey {
+		private, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return private
+	}
+	pemOf := func(k *rsa.PrivateKey) string {
+		block, err := ssh.MarshalPrivateKey(k, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(pem.EncodeToMemory(block))
+	}
+	taken, refused := newKey(), newKey()
+	takenKey, err := ssh.NewPublicKey(&taken.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logins atomic.Int32
+	srv, err := fake.Listen(fake.Options{
+		Login: func(string, string) error { logins.Add(1); return nil },
+		PublicKey: func(user string, key ssh.PublicKey) error {
+			if user == "u" && bytes.Equal(key.Marshal(), takenKey.Marshal()) {
+				return nil
+			}
+			return fake.ErrBadLogin
+		},
+		Shell: func(io.ReadWriteCloser) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	kept := &keepCount{}
+	options := func(key *rsa.PrivateKey) Options {
+		o := Options{Name: "sw", Kind: testKind}
+		o.Reach.Target.Addr, o.Reach.Target.User = srv.Addr(), "u"
+		o.Reach.Target.Password, o.Reach.Target.PrivateKey = "password.sw", "private-key.sw"
+		o.Reach.Secrets = passwordStore{values: passwords{"password.sw": "pw", "private-key.sw": pemOf(key)}}
+		o.Reach.FirstUse = kept
+		o.Reach.CommandTimeout = time.Second
+		return o
+	}
+	changed := map[string][]byte{"private-key.sw": nil}
+	if err := proveKeys(t.Context(), []Options{options(taken)}, changed); err != nil {
+		t.Errorf("a key the switch takes: %v", err)
+	}
+	err = proveKeys(t.Context(), []Options{options(refused)}, changed)
+	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), `target "sw"`) {
+		t.Errorf("a key the switch refuses: %v; want FailedPrecondition", err)
+	}
+	if err := proveKeys(t.Context(), []Options{options(refused)}, map[string][]byte{"password.sw": nil}); err != nil {
+		t.Errorf("a Set that keeps the key: %v", err)
+	}
+	if logins.Load() != 0 || kept.n != 0 {
+		t.Errorf("the proof logged in by password %d times and kept %d host keys", logins.Load(), kept.n)
+	}
+}
+
+type keepCount struct{ n int }
+
+func (*keepCount) Kept(context.Context) (ssh.PublicKey, error) { return nil, nil }
+func (k *keepCount) Keep(context.Context, ssh.PublicKey) error { k.n++; return nil }
