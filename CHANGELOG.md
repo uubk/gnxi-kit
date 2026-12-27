@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.0](https://github.com/uubk/gnxi-kit/compare/v2.4.1...v2.5.0) (2026-12-27)
+
+
+### Features
+
+* delete what the switch's rollback kept once nothing returns to it ([0f6f5d9](https://github.com/uubk/gnxi-kit/commit/0f6f5d926e141cd5ca843cbfa997bc2611f15950))
+* delete what the switch's rollback kept once nothing returns to it ([5f13f59](https://github.com/uubk/gnxi-kit/commit/5f13f5974b14ffd1f76bcc2dcf6818e6f523dc90))
+
 ## [2.4.1](https://github.com/uubk/gnxi-kit/compare/v2.4.0...v2.4.1) (2026-12-27)
 
 
