@@ -13,6 +13,7 @@ go_library(
         "stats.go",
         "timed.go",
         "turn.go",
+        "written.go",
     ],
     embedsrcs = ["state.yang"],
     importpath = "github.com/uubk/gnxi-kit/v2/cli/device",

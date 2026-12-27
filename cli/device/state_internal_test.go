@@ -50,10 +50,12 @@ func grammarNodes(n *conf.Node, at string) []string {
 
 func testModule() conf.Module { return StateModule("test-gnmi", "tests", "example") }
 
-// testGrammar is a configuration with a setting that waits for a reload.
+// testGrammar is a configuration with a setting that waits for a reload
+// and a secret.
 func testGrammar() *conf.Node {
 	root, err := conf.Compile(conf.Container("test", "",
-		conf.Leaf("hostname", "hostname {}", conf.String), conf.Leaf("limit", "limit {}", conf.Uint(1, 9000), conf.Reload())))
+		conf.Leaf("hostname", "hostname {}", conf.String), conf.Leaf("limit", "limit {}", conf.Uint(1, 9000), conf.Reload()),
+		conf.Leaf("key", "key {}", conf.Key, conf.Secret("7 *****"))))
 	if err != nil {
 		panic(err)
 	}
@@ -90,16 +92,28 @@ func TestStateValidatesAgainstYANG(t *testing.T) {
 	}
 	root := testGrammar()
 	now := time.Now()
-	running, _ := conf.Parse(root, "limit 3000\n")
+	running, _ := conf.Parse(root, "limit 3000\nkey 6 changed\n")
 	saved, _ := conf.Parse(root, "limit 2000\n")
 	s := New(root, Options{})
 	s.snap = &gnmi.Snapshot{Tree: running, Time: now}
 	s.saved, s.savedAt, s.baseline = saved, now, saved
 	s.staleAt, s.staleSince, s.boot, s.unparsed = now, now, now.Add(-time.Hour), []string{"\x00a", "\x00b"}
 	s.guard = guard{status: guardScheduled, until: now.Add(time.Hour)}
+	s.written = writtenSecrets{"/test/key": {Digest: digest("k"), Printed: "6 written"}}
 	tree := s.stateTree()
 	if p, _ := tree[stReload].(conf.Tree)[stPending].([]string); len(p) != 1 {
 		t.Fatalf("pending %v; want one setting", p)
+	}
+	changed := func(tree conf.Tree) []string {
+		c, _ := tree[stSecrets].(conf.Tree)[stChanged].([]string)
+		return c
+	}
+	if c := changed(tree); !slices.Equal(c, []string{"/test/key"}) {
+		t.Fatalf("changed secrets %v; want /test/key", c)
+	}
+	s.written = writtenSecrets{"/test/key": {Digest: digest("k"), Printed: "6 changed"}}
+	if c := changed(s.stateTree()); c != nil {
+		t.Fatalf("changed secrets %v while the switch prints what was written; want none", c)
 	}
 	data, err := conf.MarshalJSON(testModule(), StateGrammar(), tree)
 	if err != nil {

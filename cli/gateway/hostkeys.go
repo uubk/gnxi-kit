@@ -39,7 +39,27 @@ func (h *hostKeys) get(name string) string {
 	return h.keys[name]
 }
 
-// forget removes the keys of names from the settings and from h.
+// writtenPrefix starts the name of what the switch printed for the
+// secrets the gateway wrote (device.Written), as the settings hold it:
+// written.<target>.
+const writtenPrefix = "written."
+
+// keptWritten keeps device.Written of one target in the settings.
+type keptWritten struct {
+	settings store.Store
+	name     string
+}
+
+func (k keptWritten) Load(ctx context.Context) ([]byte, error) {
+	return k.settings.Load(ctx, writtenPrefix+k.name)
+}
+
+func (k keptWritten) Save(ctx context.Context, data []byte) error {
+	return k.settings.Save(ctx, map[string][]byte{writtenPrefix + k.name: data})
+}
+
+// forget removes the keys of names, and what their switches printed of the
+// secrets written, from the settings and from h.
 func (h *hostKeys) forget(ctx context.Context, settings store.Store, names []string) error {
 	if h == nil {
 		return nil
@@ -49,6 +69,7 @@ func (h *hostKeys) forget(ctx context.Context, settings store.Store, names []str
 	for _, n := range names {
 		delete(h.keys, n)
 		removed[hostKeyPrefix+n] = nil
+		removed[writtenPrefix+n] = nil
 	}
 	h.mu.Unlock()
 	if len(removed) == 0 {

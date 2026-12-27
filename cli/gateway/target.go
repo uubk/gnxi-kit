@@ -105,6 +105,9 @@ type SwitchOptions struct {
 	// given as one.
 	Login   string
 	HostKey ssh.PublicKey
+	// Written keeps what the switch printed of the secrets written, as
+	// device.Options.Written says; nil keeps nothing.
+	Written device.Written
 	// Logger takes the log of the target, with its name added; nil for
 	// none.
 	Logger           *slog.Logger
@@ -155,6 +158,7 @@ func NewSwitch(kind *Kind, name string, o SwitchOptions) (*Target, error) {
 		Typed:            o.Typed,
 		Restarted:        t.restarted,
 		PreparePasswords: o.preparePasswords,
+		Written:          o.Written,
 	}, o.Upload)
 	t.sw = t.dev.Switch
 	t.source = t.sw

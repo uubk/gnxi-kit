@@ -114,6 +114,7 @@ func (s *Switch) change(ctx context.Context, started time.Time, edit func(conf.T
 	if err != nil {
 		return nil, err
 	}
+	stated := desired
 	if why := s.missing(before.Tree, desired); why != "" {
 		return nil, status.Error(codes.InvalidArgument, why)
 	}
@@ -127,12 +128,13 @@ func (s *Switch) change(ctx context.Context, started time.Time, edit func(conf.T
 			return nil, status.Errorf(codes.Unavailable, "%v", err)
 		}
 	}
+	desired = s.heldWritten(desired, before.Tree)
 	p, err := plan.New(s.root, before.Tree, desired)
 	if err != nil {
 		return nil, status.Errorf(codes.FailedPrecondition, "no plan: %v", err)
 	}
 	if len(p.Steps) == 0 {
-		return before, nil
+		return s.kept(ctx, before.Tree, stated, before)
 	}
 	if s.opts.Guard > 0 && !asked {
 		// One others scheduled since the switch was last asked the guard
@@ -143,7 +145,20 @@ func (s *Switch) change(ctx context.Context, started time.Time, edit func(conf.T
 			return nil, status.Error(codes.FailedPrecondition, s.refusal())
 		}
 	}
-	return s.apply(context.WithoutCancel(ctx), started, before.Tree, desired, p)
+	after, err := s.apply(context.WithoutCancel(ctx), started, before.Tree, desired, p)
+	if err != nil {
+		return nil, err
+	}
+	return s.kept(ctx, before.Tree, stated, after)
+}
+
+// kept records the secrets stated as the switch prints them in held
+// (keepWritten), and returns held.
+func (s *Switch) kept(ctx context.Context, before, stated conf.Tree, held *gnmi.Snapshot) (*gnmi.Snapshot, error) {
+	if err := s.keepWritten(context.WithoutCancel(ctx), before, stated, held.Tree); err != nil {
+		return nil, status.Errorf(codes.Internal, "the switch holds the change, but what it prints of the secrets stated was not kept: %v", err)
+	}
+	return held, nil
 }
 
 // apply types p, a change that started at started, and checks it.

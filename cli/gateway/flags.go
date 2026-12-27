@@ -12,6 +12,7 @@ import (
 	"time"
 
 	kitaccess "github.com/uubk/gnxi-kit/v2/access"
+	"github.com/uubk/gnxi-kit/v2/cli/device"
 	"github.com/uubk/gnxi-kit/v2/cli/oper"
 	"github.com/uubk/gnxi-kit/v2/cli/reach"
 	"github.com/uubk/gnxi-kit/v2/metrics"
@@ -35,6 +36,9 @@ type Options struct {
 	// hostKeys are the host keys kept of the switches whose key the
 	// targets file names none of.
 	hostKeys *hostKeys
+	// written keeps what the switch printed of the secrets written; nil
+	// keeps nothing.
+	written device.Written
 
 	// MetricsListen is where the metrics are served over HTTP; empty for
 	// nowhere.
