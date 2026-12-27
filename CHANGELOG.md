@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.0](https://github.com/uubk/gnxi-kit/compare/v2.3.0...v2.4.0) (2026-12-27)
+
+
+### Features
+
+* **session:** wait for the end of a save the switch reports after its prompt ([dd31ae2](https://github.com/uubk/gnxi-kit/commit/dd31ae26ac3a73b7f83d36260f68727598a06cca))
+* **session:** wait for the end of a save the switch reports after its prompt ([fe4cf94](https://github.com/uubk/gnxi-kit/commit/fe4cf9408a22b412f1344845c0e973267eea96ed))
+
 ## [2.3.0](https://github.com/uubk/gnxi-kit/compare/v2.2.1...v2.3.0) (2026-12-27)
 
 
