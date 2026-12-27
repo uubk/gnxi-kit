@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"reflect"
 	"slices"
 
 	"github.com/uubk/gnxi-kit/v2/cli/conf"
@@ -120,11 +121,25 @@ func (s *Switch) heldWritten(desired, before conf.Tree) conf.Tree {
 	}
 	out := conf.Clone(desired)
 	held := secretLeaves(s.root, before)
-	for path, at := range secretLeaves(s.root, out) {
+	// The secrets of one block may share a line, as a user of SNMP and its
+	// two keys do; a line typed again types them all, so a block keeps its
+	// secrets as printed only when it keeps each of them.
+	keep := map[string]string{}
+	typed := map[uintptr]bool{}
+	leaves := secretLeaves(s.root, out)
+	for path, at := range leaves {
 		w, ok := written[path]
 		v := at.value()
-		if ok && v != at.node.Mask && held[path].block != nil && held[path].value() == w.Printed && w.Digest == digest(v) {
-			at.block[at.name] = w.Printed
+		switch {
+		case ok && v != at.node.Mask && held[path].block != nil && held[path].value() == w.Printed && w.Digest == digest(v):
+			keep[path] = w.Printed
+		case v != at.node.Mask && (held[path].block == nil || held[path].value() != v):
+			typed[reflect.ValueOf(at.block).Pointer()] = true
+		}
+	}
+	for path, printed := range keep {
+		if at := leaves[path]; !typed[reflect.ValueOf(at.block).Pointer()] {
+			at.block[at.name] = printed
 		}
 	}
 	return out
