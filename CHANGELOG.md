@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.3.0](https://github.com/uubk/gnxi-kit/compare/v2.2.1...v2.3.0) (2026-12-27)
+
+
+### Features
+
+* **cli:** keep what a switch prints of the secrets written ([fc2a944](https://github.com/uubk/gnxi-kit/commit/fc2a944fadf8fe1db44ea812ee432fbbfa7eedc5))
+* **cli:** log in to a switch with a private key ([2b3d6a2](https://github.com/uubk/gnxi-kit/commit/2b3d6a236cd9693af712ee0a2687100342dbd4dd))
+* **cli:** private-key login and a record of the secrets written ([89af61a](https://github.com/uubk/gnxi-kit/commit/89af61a52d65892c3d6749ced608f8c6170a0810))
+
+
+### Bug Fixes
+
+* **cli:** type every secret of a block when one of them changes ([e0d73cb](https://github.com/uubk/gnxi-kit/commit/e0d73cb82c23d7fb91321e89acb8e1e3ec6c0f18))
+
 ## [2.2.1](https://github.com/uubk/gnxi-kit/compare/v2.2.0...v2.2.1) (2026-12-26)
 
 
