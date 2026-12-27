@@ -29,16 +29,20 @@ func newDialer(ctx context.Context, o Options) (dialer, error) {
 	if err != nil {
 		return dialer{}, err
 	}
+	key, err := o.Reach.Signer(ctx)
+	if err != nil {
+		return dialer{}, err
+	}
 	active := new(atomic.Pointer[switchPasswords])
 	active.Store(&switchPasswords{enable: sopts.EnablePassword})
 	sshTarget := func(ctx context.Context) session.SSH {
-		p, ok := ctx.Value(confirmPasswords{}).(*switchPasswords)
-		if !ok {
-			p = active.Load()
-		}
 		t := target
-		if p.login != "" {
+		// A login that confirms a new password offers that password alone,
+		// so that the key does not prove it.
+		if p, ok := ctx.Value(confirmPasswords{}).(*switchPasswords); ok && p.login != "" {
 			t.Auth = session.PasswordAuth(p.login)
+		} else if p := active.Load(); p.login != "" {
+			t.Auth = session.Auth(key, p.login)
 		}
 		return t
 	}

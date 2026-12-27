@@ -2,11 +2,15 @@ package gateway
 
 import (
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/uubk/gnxi-kit/v2/cli/conf"
 )
 
 func TestParseTargets(t *testing.T) {
@@ -93,7 +97,8 @@ func TestTargetsFile(t *testing.T) {
 	settings := t.TempDir()
 	file := filepath.Join(settings, gatewayKey)
 	secrets := t.TempDir()
-	writeSecret(t, secrets, "password.sw-a1", "pw1")
+	const pemKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nkey\n-----END OPENSSH PRIVATE KEY-----"
+	writeSecret(t, secrets, "private-key.sw-a1", pemKey+"\n")
 	writeSecret(t, secrets, "password.sw-a2", "pw2")
 	text := `{"gateway":{
   "defaults": {
@@ -118,7 +123,8 @@ func TestTargetsFile(t *testing.T) {
 		t.Fatalf("%d targets", len(o.Targets))
 	}
 	a1, a2, lab := o.Targets[0], o.Targets[1], o.Targets[2]
-	if a1.Name != "sw-a1" || a1.Reach.Target.Addr != "192.0.2.11" || a1.Reach.Target.User != "gnmi" || a1.Save || a1.Guard != 10*time.Minute ||
+	if a1.Name != "sw-a1" || a1.Reach.Target.Addr != "192.0.2.11" || a1.Reach.Target.User != "gnmi" || a1.Save ||
+		a1.Reach.Target.PrivateKey != "private-key.sw-a1" || a1.Reach.Target.Password != "" || a1.Guard != 10*time.Minute ||
 		a1.State.String() != "interfaces=30s,lldp" || a1.StatePoll != 45*time.Second || a1.Reread != 5*time.Minute || strings.Join(a1.Reach.KeyExchanges, " ") != "diffie-hellman-group14-sha1" {
 		t.Errorf("sw-a1: %+v", a1)
 	}
@@ -128,6 +134,39 @@ func TestTargetsFile(t *testing.T) {
 	}
 	if lab.Name != "lab" || lab.Config != "/srv/lab.conf" || lab.Poll != 2*time.Second || lab.Reach.Target.User != "" {
 		t.Errorf("lab: %+v", lab)
+	}
+
+	// The key reads back redacted, keeps its value where a Set restates it
+	// so, and spans lines where a password does not.
+	tree, err := o.doc.tree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := tree[ownTarget].([]conf.Tree)[0]; e[memberPrivateKey] != redacted || e["password"] != nil {
+		t.Errorf("sw-a1 in the gateway model: %v", e)
+	}
+	if doc, err := wantedDoc(testKind, o.doc, tree); err != nil || doc.passwords["private-key.sw-a1"] != pemKey {
+		t.Errorf("a Set that restates the key redacted: %v, %q", err, doc.passwords)
+	}
+	for _, c := range []struct {
+		member, value, err string
+	}{
+		{memberPrivateKey, "new\nkey\n", ""},
+		{"password", "new\npassword", "password.sw-a1 must fit on one line"},
+	} {
+		entries := slices.Clone(tree[ownTarget].([]conf.Tree))
+		entries[0] = maps.Clone(entries[0])
+		entries[0][c.member] = c.value
+		doc, err := wantedDoc(testKind, o.doc, conf.Tree{keyDefaults: tree[keyDefaults], ownTarget: entries})
+		switch {
+		case c.err == "" && (err != nil || doc.passwords["private-key.sw-a1"] != "new\nkey"):
+			t.Errorf("a Set of the %s %q: %v, %q", c.member, c.value, err, doc.passwords)
+		case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
+			t.Errorf("a Set of the %s %q: %v; want %q", c.member, c.value, err, c.err)
+		}
+	}
+	if yang := conf.DataYANG(testKind.OwnModule(), testKind.OwnGrammar()); !strings.Contains(yang, "leaf private-key {") {
+		t.Errorf("the gateway model has no leaf private-key:\n%s", yang)
 	}
 
 	for _, c := range []struct{ args, err string }{
@@ -150,7 +189,8 @@ func TestTargetsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSecret(t, secrets, "password", "unused")
-	if _, err := ParseFlags(t.Context(), testKind, []string{"-settings", settings, "-secrets", secrets, "-syslog-listen", ":514"}, io.Discard); err == nil || !strings.Contains(err.Error(), key+" in -secrets") {
+	if _, err := ParseFlags(t.Context(), testKind, []string{"-settings", settings, "-secrets", secrets, "-syslog-listen", ":514"}, io.Discard); err == nil ||
+		!strings.Contains(err.Error(), key+" or private-key.sw-a2 in -secrets") {
 		t.Fatalf("without %s: %v", key, err)
 	}
 }

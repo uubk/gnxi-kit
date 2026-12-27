@@ -204,8 +204,8 @@ func checkSwitch(o Options, set map[string]bool) error {
 	if _, err := o.Areas(); err != nil {
 		return err
 	}
-	if o.Reach.Target.Password == "" {
-		return fmt.Errorf("switch needs %s in -secrets", passwordKey("password", o.Name))
+	if o.Reach.Target.Password == "" && o.Reach.Target.PrivateKey == "" {
+		return fmt.Errorf("switch needs %s or %s in -secrets", passwordKey("password", o.Name), passwordKey(memberPrivateKey, o.Name))
 	}
 	if err := o.Reach.Check(set); err != nil {
 		return err

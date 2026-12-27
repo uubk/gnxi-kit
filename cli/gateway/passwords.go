@@ -21,7 +21,10 @@ import (
 
 const redacted = "redacted"
 
-var passwordMembers = []string{"password", "enable-password"}
+// passwordMembers are the members of a target that the secrets hold.
+var passwordMembers = []string{"password", "enable-password", memberPrivateKey}
+
+const memberPrivateKey = "private-key"
 
 type passwords map[string]string
 
@@ -82,7 +85,7 @@ func (s passwordStore) Load(_ context.Context, key string) ([]byte, error) {
 
 func (p passwords) bind(o *Options, s store.Store) {
 	selected := passwords{}
-	for i, dst := range []*string{&o.Reach.Target.Password, &o.Reach.EnablePassword} {
+	for i, dst := range []*string{&o.Reach.Target.Password, &o.Reach.EnablePassword, &o.Reach.Target.PrivateKey} {
 		key := passwordKey(passwordMembers[i], o.Name)
 		if value, ok := p[key]; ok {
 			*dst = key

@@ -59,6 +59,19 @@ func DialSSH(ctx context.Context, target SSH) (io.ReadWriteCloser, error) {
 	return conn, nil
 }
 
+// Auth offers key, where not nil, for public-key authentication, then
+// password, where not empty, as PasswordAuth does.
+func Auth(key ssh.Signer, password string) []ssh.AuthMethod {
+	var out []ssh.AuthMethod
+	if key != nil {
+		out = append(out, ssh.PublicKeys(key))
+	}
+	if password != "" {
+		out = append(out, PasswordAuth(password)...)
+	}
+	return out
+}
+
 // PasswordAuth offers password for password and keyboard-interactive
 // authentication, answering every keyboard-interactive question with it.
 func PasswordAuth(password string) []ssh.AuthMethod {
