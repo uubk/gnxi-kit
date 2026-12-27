@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.1](https://github.com/uubk/gnxi-kit/compare/v2.4.0...v2.4.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **session:** end a FastIron save at a refusal before the prompt ([fc022c6](https://github.com/uubk/gnxi-kit/commit/fc022c676022ae1fb0db1bad9b27cbdc460e0ba2))
+* **session:** end a FastIron save at a refusal before the prompt ([2f233c5](https://github.com/uubk/gnxi-kit/commit/2f233c5923091982d6dd3dcd8f3fd8ad9e4cbc23))
+
 ## [2.4.0](https://github.com/uubk/gnxi-kit/compare/v2.3.0...v2.4.0) (2026-12-27)
 
 
