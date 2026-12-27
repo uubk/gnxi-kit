@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/uubk/gnxi-kit/compare/v2.5.0...v2.6.0) (2026-12-27)
+
+
+### Features
+
+* list secrets a Set types again although the gateway never wrote them ([8e54739](https://github.com/uubk/gnxi-kit/commit/8e54739f8dc7be59c135e85c589c4d030ea5a4c2))
+
 ## [2.5.0](https://github.com/uubk/gnxi-kit/compare/v2.4.1...v2.5.0) (2026-12-27)
 
 
