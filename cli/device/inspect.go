@@ -13,9 +13,11 @@ import (
 )
 
 // bootSlack is how much later than the start known a start read must be to
-// tell a restart: the uptime is printed in whole seconds, and reading it
-// takes a while.
-const bootSlack = 30 * time.Second
+// tell a restart. IOS 15.2(7)E9 prints the uptime in whole minutes ("uptime
+// is 3 days, 0 hours, 44 minutes"), so two reads of a switch that kept
+// running can put its start up to a minute apart, and reading it takes a
+// while besides.
+const bootSlack = 90 * time.Second
 
 // ReadSaved reads the saved configuration. The first one read, and the
 // first after a restart, is taken for the configuration the switch booted
