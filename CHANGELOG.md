@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.0](https://github.com/uubk/gnxi-kit/compare/v2.6.1...v2.7.0) (2026-12-28)
+
+
+### Features
+
+* prove a gateway's SSH key login before relying on it ([9a468d5](https://github.com/uubk/gnxi-kit/commit/9a468d58aaee6643f39a6a8a906c8b291d483a61))
+* prove a gateway's SSH key login, and confirm a change refusing passwords by key ([cfea350](https://github.com/uubk/gnxi-kit/commit/cfea350e08e1dd56cafe4a898a05fbf428ffbf72))
+
 ## [2.6.1](https://github.com/uubk/gnxi-kit/compare/v2.6.0...v2.6.1) (2026-12-27)
 
 
