@@ -22,7 +22,9 @@ type Node struct {
 	NativeName string
 	Kind       Kind
 	Keys       []string
-	Secret     bool
+	// UserOrdered marks a configuration List whose entry order carries meaning.
+	UserOrdered bool
+	Secret      bool
 	// NonPresence marks a grouping container whose existence carries no data.
 	NonPresence bool
 	// Type is the type of a Leaf or LeafList.

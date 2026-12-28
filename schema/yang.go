@@ -149,6 +149,9 @@ func (y *yangWriter) node(n *Node, top bool) {
 		y.open("list " + n.Name)
 		y.line("key %s;", quote(strings.Join(n.Keys, " ")))
 		y.common(n)
+		if n.UserOrdered && !y.state {
+			y.line("ordered-by user;")
+		}
 		y.children(n)
 	case Leaf:
 		y.open("leaf " + n.Name)
