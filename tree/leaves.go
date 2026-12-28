@@ -18,7 +18,9 @@ type Leaf struct {
 // Leaves returns the difference between old and new at and below p, as
 // updates of leaves and deletes. A container or entry that is gone is one
 // delete of it; when the data at p is gone, one delete of p. A container
-// that is new and empty is an update of it with an empty object.
+// that is new and empty is an update of it with an empty object. A
+// user-ordered list whose shared entries moved is a delete of the list
+// and the updates of all its entries.
 func Leaves(old, new *Node, p Path) (updates []Leaf, deletes []Path) {
 	return leaves(old, new, p, false)
 }
@@ -78,6 +80,9 @@ func childPath(p Path, c *Node) Path { return p.append(c.model.Name, "") }
 
 func (d *leafDiffer) changed(o, n *Node, p Path) {
 	switch {
+	case n.IsList() && n.model.UserOrdered && !sameOrder(o, n):
+		d.removed(o, p)
+		d.added(n, p)
 	case n.IsList():
 		was, is := o.entries(), n.entries()
 		for _, e := range o.children {
@@ -111,6 +116,28 @@ func (d *leafDiffer) changed(o, n *Node, p Path) {
 			d.update(n, p)
 		}
 	}
+}
+
+// sameOrder reports whether the entries o and n share are in the same order.
+func sameOrder(o, n *Node) bool {
+	is := n.entries()
+	var common []string
+	for _, e := range o.children {
+		if is[e.key] != nil {
+			common = append(common, e.key)
+		}
+	}
+	was := o.entries()
+	i := 0
+	for _, e := range n.children {
+		if was[e.key] != nil {
+			if common[i] != e.key {
+				return false
+			}
+			i++
+		}
+	}
+	return true
 }
 
 func (d *leafDiffer) added(n *Node, p Path) {
