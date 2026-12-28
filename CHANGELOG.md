@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.0](https://github.com/uubk/gnxi-kit/compare/v2.7.1...v2.8.0) (2026-12-28)
+
+
+### Features
+
+* user-ordered lists ([3f2afec](https://github.com/uubk/gnxi-kit/commit/3f2afece209cb991a3a67e28d80808761397be36))
+* user-ordered lists ([b03750b](https://github.com/uubk/gnxi-kit/commit/b03750bcf760624156afe4246617e86115661df8))
+
 ## [2.7.1](https://github.com/uubk/gnxi-kit/compare/v2.7.0...v2.7.1) (2026-12-28)
 
 
