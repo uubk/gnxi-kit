@@ -120,6 +120,9 @@ func isPassword(name string) bool { return slices.Contains(passwordMembers, name
 type switchPasswords struct {
 	login, enable string
 	challenge     bool
+	// keyOnly confirms with a login by the private key alone, as the
+	// desired configuration refuses passwords.
+	keyOnly bool
 }
 
 type confirmPasswords struct{}
@@ -153,7 +156,13 @@ func (f *fleet) preparePasswords(ctx context.Context, o Options, d dialer, befor
 			p.challenge = p.challenge || v.dest == &p.enable
 		}
 	}
+	// A change that leaves the switch refusing passwords is confirmed with
+	// the key alone, so that one that locks the gateway out is not kept.
+	p.keyOnly = o.Kind.PasswordLogin != nil && !o.Kind.PasswordLogin(desired)
 	if changed == nil {
+		if p.keyOnly && o.Kind.PasswordLogin(before) {
+			return context.WithValue(ctx, confirmPasswords{}, &p), func() error { return nil }, func() {}, nil
+		}
 		return ctx, nil, nil, nil
 	}
 	// Gateway Set holds changing before it waits for the device turn. This
@@ -180,7 +189,7 @@ func (f *fleet) preparePasswords(ctx context.Context, o Options, d dialer, befor
 			return fmt.Errorf("writing device passwords: %w", err)
 		}
 		active := p
-		active.challenge = false
+		active.challenge, active.keyOnly = false, false
 		d.passwords.Store(&active)
 		f.doc = doc
 		for _, t := range f.targets {

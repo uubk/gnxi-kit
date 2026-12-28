@@ -56,6 +56,9 @@ type Kind struct {
 	LoginPassword  func(tree conf.Tree, user string) string
 	EnablePassword func(tree conf.Tree) string
 	ClearPassword  func(held string) (string, bool)
+	// PasswordLogin says whether the configuration tree lets SSH logins
+	// authenticate by password; nil where it always does.
+	PasswordLogin func(tree conf.Tree) bool
 	// Device makes the switch of one target, with what the kind does on it
 	// beside its configuration.
 	Device func(root *conf.Node, o device.Options, upload Upload) Device

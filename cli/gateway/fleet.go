@@ -393,6 +393,9 @@ func (f *fleet) change(ctx context.Context, tree conf.Tree) error {
 			return status.Errorf(codes.FailedPrecondition, "the target %q is not changed or removed while %s", t.name, why)
 		}
 	}
+	if err := proveKeys(ctx, addedOpts, changed); err != nil {
+		return err
+	}
 	// A caller that goes away does not cut the write short, which would leave
 	// unknown what the targets file holds.
 	write := context.WithoutCancel(ctx)

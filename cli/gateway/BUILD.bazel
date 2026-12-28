@@ -66,10 +66,14 @@ go_test(
     deps = [
         "//cli/conf",
         "//cli/device",
+        "//cli/fake",
         "//cli/gnsi",
         "//cli/oper",
         "//cli/reach",
         "//cli/session",
         "//metrics",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+        "@org_golang_x_crypto//ssh",
     ],
 )
