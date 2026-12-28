@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.1](https://github.com/uubk/gnxi-kit/compare/v2.7.0...v2.7.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* allow for IOS's minute-resolution uptime before telling a restart ([ccbc2a7](https://github.com/uubk/gnxi-kit/commit/ccbc2a72f2c23ef43c175b519a3c456f96330ed9))
+* allow for IOS's minute-resolution uptime before telling a restart ([39b5e6a](https://github.com/uubk/gnxi-kit/commit/39b5e6a1fc992ff6b6bf367f2a17b19813efe036))
+
 ## [2.7.0](https://github.com/uubk/gnxi-kit/compare/v2.6.1...v2.7.0) (2026-12-28)
 
 
